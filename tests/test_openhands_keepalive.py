@@ -117,6 +117,21 @@ class RecoveryIdempotencyTests(unittest.TestCase):
             )
         )
 
+    def test_start_task_repository_match_is_case_insensitive(self):
+        MODULE.requests = FakeRequests({
+            "items": [{
+                "status": "WAITING_FOR_SANDBOX",
+                "request": {"selected_repository": "Akukuusisto/TradeFoundry"},
+            }]
+        })
+        self.assertTrue(
+            MODULE.has_recent_start_task(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/tradefoundry",
+            )
+        )
+
 
 class RepositorySelectionTests(unittest.TestCase):
     def test_skip_repositories_resolves_optional_environment_secret(self):
@@ -208,6 +223,21 @@ class RepositorySelectionTests(unittest.TestCase):
         latest = MODULE.select_latest_per_repository(groups)
         self.assertEqual(latest["akukuusisto/tradefoundry"]["id"], "new")
         self.assertEqual(latest["akukuusisto/accounter"]["id"], "other")
+
+    def test_case_variant_repositories_share_one_canonical_group(self):
+        groups = MODULE.group_conversations_by_repository([
+            {"id": "old", "selected_repository": "Akukuusisto/TradeFoundry",
+             "created_at": "2026-10-01T10:00:00Z", "sandbox_status": "RUNNING"},
+            {"id": "new", "selected_repository": "akukuusisto/tradefoundry",
+             "created_at": "2026-10-03T10:00:00Z", "sandbox_status": "RUNNING"},
+        ])
+        self.assertEqual(list(groups), ["akukuusisto/tradefoundry"])
+        self.assertEqual(
+            [candidate["id"] for candidate in groups["akukuusisto/tradefoundry"]],
+            ["new", "old"],
+        )
+        latest = MODULE.select_latest_per_repository(groups)
+        self.assertEqual(latest["akukuusisto/tradefoundry"]["id"], "new")
 
     def test_newest_error_prefers_older_usable_conversation(self):
         groups = MODULE.group_conversations_by_repository([

@@ -12,7 +12,8 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
 2. Exclude every repository listed in the optional `OPENHANDS_SKIP_REPOSITORIES`
    secret (case-insensitive, comma-separated), including all its conversations.
    Excluded repositories are not nudged, recovered, or replaced.
-3. Group by `selected_repository`.
+3. Group by normalized, case-insensitive `selected_repository`. Casing variants
+   are the same repository and must not produce two canonical conversations.
 4. Prefer the newest conversation whose sandbox is usable (`RUNNING`, `PAUSED`,
    or `STARTING`).
 5. A conversation with sandbox `ERROR` is not considered usable when another
