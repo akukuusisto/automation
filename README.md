@@ -1,0 +1,97 @@
+# OpenHands keepalive
+
+This repository runs the scheduled keepalive for the OpenHands development
+conversations. It keeps **exactly one canonical conversation per repository**
+alive, resumes paused sandboxes, recovers lost conversations, and nudges an idle
+agent back to work.
+
+It is infrastructure, not a product application. The full behavioural contract
+is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
+
+## What runs
+
+| Path | Purpose |
+|---|---|
+| `scripts/openhands-keepalive.py` | The keepalive itself: discovery, canonical selection, resume, nudge, recovery, summary |
+| `.github/workflows/openhands-keepalive.yml` | Validates every PR/push and runs the real keepalive on schedule or `workflow_dispatch` |
+| `.github/workflows/keepalive-deadman.yml` | Fails when the latest dispatch is unsuccessful or older than ~45 minutes |
+| `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
+| `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |
+
+The workflow deliberately separates validation from operation:
+
+- `pull_request` and `push` runs only execute the tests. They never touch a real
+  conversation.
+- `schedule` and `workflow_dispatch` runs execute the keepalive after validation.
+
+## Quick start
+
+The only runtime dependency is [`requests`](https://pypi.org/project/requests/).
+
+```sh
+python3 -m pip install requests
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
+
+A dry run needs an OpenHands API key and a conversation id (or discovery
+enabled). Do not put the key in a file or a shell history:
+
+```sh
+export OPENHANDS_API_KEY='...'
+export OPENHANDS_CONVERSATION_IDS='...'
+python3 scripts/openhands-keepalive.py --once --dry-run
+```
+
+Useful flags and environment variables are documented in
+[`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#environment-variables). The most important
+ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
+`OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_FAIL_ON_RISK`, and
+`OPENHANDS_SKIP_REPOSITORIES`.
+
+## How the loop behaves
+
+- One canonical conversation per repository. A newer conversation with a usable
+  sandbox replaces an older one; a broken newest conversation does not mask an
+  older working one.
+- `loop` mode never stops. When an agent runs out of work, the nudge ladder asks
+  it to continue current work, take the next roadmap/issue item, or start a new
+  improvement. A research/recommendation PR is left for human review and is not
+  merged.
+- `task` mode still stops on `DONE`.
+- Every loop pass reviews **all open PRs in the repository**, not only the
+  current agent's. A PR is merged only when its implementation and tests are
+  sound, required checks are green, and there are no conflicts or unresolved
+  change requests. Required checks, approvals, and branch protection are never
+  bypassed.
+- A PR stays open for an explicit human blocker (`human-only`, `needs-human`,
+  `do-not-merge`, a required human approval, or a product/security/business
+  decision). Ordinary review requests are handled by the agent.
+
+## Scheduling and safety
+
+GitHub's own `schedule` is unreliable. The real cadence comes from an external
+timer (for example cron-job.org) calling the `workflow_dispatch` API every 15
+minutes. The dead-man switch is the backstop; configure the external timer to
+alert as well, because a timer that stops sending dispatches produces no failed
+run of its own.
+
+This repository is public. Actions logs and step summaries are public, so the
+script redacts repository names, conversation titles, full conversation ids,
+API response bodies, and exception details by default. `OPENHANDS_VERBOSE=1` is
+for local runs only and is forcibly ignored inside GitHub Actions.
+
+Secrets belong in repository settings, never in this repository:
+
+- `OPENHANDS_API_KEY` (required)
+- `OPENHANDS_CONVERSATION_IDS`
+- `OPENHANDS_SKIP_IDS`
+- `OPENHANDS_SKIP_REPOSITORIES`
+- `OPENHANDS_NUDGE`
+
+## Contributing
+
+- Work on a branch and open a PR against `main`.
+- Run the full suite before pushing:
+  `python3 -m unittest discover -s tests -p 'test_*.py'`.
+- Keep changes small and explain the failure mode they fix. Behaviour changes
+  belong in `docs/BEHAVIOR.md` and need a test that fails without the fix.
