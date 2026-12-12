@@ -71,7 +71,7 @@ jobs:
       - name: Install test dependency
         shell: bash
         run: |
-          python3 -c "import requests" 2>/dev/null || pip install --quiet requests
+          python3 -m pip install --quiet -r requirements.txt
       - name: Run keepalive tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 

@@ -29,7 +29,7 @@ The workflow deliberately separates validation from operation:
 The only runtime dependency is [`requests`](https://pypi.org/project/requests/).
 
 ```sh
-python3 -m pip install requests
+python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
