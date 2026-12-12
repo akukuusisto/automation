@@ -52,6 +52,7 @@ DELTA_HUMAN = "delta001-1111-2222-3333-444444444444"
 PAUSED_SLEEPY = "sleepy01-1111-2222-3333-444444444444"
 PAUSED_STUCK = "stuck001-1111-2222-3333-444444444444"
 FAILING_NUDGE = "nudge001-1111-2222-3333-444444444444"
+TRANSIENT_NUDGE = "nudge002-1111-2222-3333-444444444444"
 
 # Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
@@ -60,6 +61,9 @@ STUCK_SANDBOXES = set()
 # Conversationit, joiden send-message hylätään pysyvästi. Nuden epäonnistuminen
 # ei saa korvata tervettä conversationia.
 FAILING_NUDGE_IDS = set()
+# Conversationit, joiden send-message epäonnistuu tilapäisesti. Seuraava
+# kierros voi yrittää uudelleen; tämä ei ole conversationin menetys.
+TRANSIENT_NUDGE_IDS = set()
 
 CONVERSATIONS = {
     # newest conversation lost its sandbox -> an older live one must be canonical
@@ -123,6 +127,9 @@ class _FakeOpenHands(BaseHTTPRequestHandler):
             conversation_id = self.path.split("/api/v1/app-conversations/")[1].split("/")[0]
             if conversation_id in FAILING_NUDGE_IDS:
                 self._send({"detail": "nudge rejected"}, 400)
+                return
+            if conversation_id in TRANSIENT_NUDGE_IDS:
+                self._send({"detail": "sandbox is busy"}, 409)
                 return
         # Resume on asynkroninen: sandbox siirtyy RUNNING-tilaan vasta kun
         # resume on vastaanotettu, joten pollaus näkee STARTING -> RUNNING.
@@ -390,6 +397,56 @@ class KeepaliveEndToEndTests(unittest.TestCase):
             ("the outcome is nudge-failed", "nudge-failed" in proc.stdout),
             ("no replacement conversation is started", not start_posts),
             ("the summary reports it at risk", "At risk (1)" in summary),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), _posted_paths, proc.stdout, summary)
+            )
+
+    def test_transient_nudge_failure_is_in_progress_and_does_not_fail_the_run(self):
+        """Tilapäinen send-message-virhe ei ole riski eikä menetys.
+
+        Sandbox on RUNNING ja agentti finished. Jos send-message vastaa 409,
+        seuraava kierros voi yrittää uudelleen. Ajon pitää pysyä vihreänä eikä
+        uutta conversationia saa käynnistää.
+        """
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[TRANSIENT_NUDGE] = conversation(
+                TRANSIENT_NUDGE,
+                "org/transient",
+                "2026-10-02T10:00:00Z",
+                "RUNNING",
+                "finished",
+                OLD,
+            )
+            TRANSIENT_NUDGE_IDS.add(TRANSIENT_NUDGE)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(
+                    tmp_dir,
+                    dry_run=False,
+                    extra_env={"OPENHANDS_FAIL_ON_RISK": "1"},
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            TRANSIENT_NUDGE_IDS.discard(TRANSIENT_NUDGE)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("exit code 0 for a transient nudge", proc.returncode == 0),
+            ("the outcome is nudge-retry", "nudge-retry" in proc.stdout),
+            ("no replacement conversation is started", not start_posts),
+            ("the summary lists it as in progress", "In progress (1)" in summary),
+            ("the summary does not call it a risk", "At risk (0)" in summary),
         ):
             if not ok:
                 failures.append(name)

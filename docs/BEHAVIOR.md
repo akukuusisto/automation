@@ -26,8 +26,9 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
    stalled, starting-stuck, or not running. Reuse an older conversation where
    possible, or start a replacement when no reusable conversation exists and no
    recent start-task is active. A failed nudge is **not** loss: the sandbox may
-   still be healthy, so it is reported as `nudge-failed` and retried on the next
-   pass instead of replacing a live conversation.
+   still be healthy. A transient nudge failure is reported as `nudge-retry` and
+   retried on the next pass; a permanent failure is `nudge-failed` and remains
+   at risk. Neither replaces a live conversation.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 
@@ -41,10 +42,12 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
 | `MISSING` | any | Loss recovery (older conversation, or a new one) |
 | any | agent stopped in `task` mode with exactly `DONE` | Stop managing that conversation |
 
-A nudge that cannot be delivered is reported as `nudge-failed` and retried on the
-next pass. It does not trigger recovery or replace the conversation: the sandbox
-may still be healthy, and a transient API error must not create a duplicate
-agent.
+A nudge that cannot be delivered is classified. A transient error (timeout,
+`409`, `429`, or a retryable `5xx`) is reported as `nudge-retry` and retried on
+the next pass. A permanent error (`400`, `401`, `403`) is reported as
+`nudge-failed` and remains at risk. Neither triggers recovery or replaces the
+conversation: the sandbox may still be healthy, and a transient API error must
+not create a duplicate agent.
 
 ### Loop mode never stops
 
@@ -212,9 +215,9 @@ sections:
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
-- **In progress** — `starting`, `resuming`. These are expected transient states
-  that the next pass resolves; they are visible in the summary but do not fail the
-  run.
+- **In progress** — `starting`, `resuming`, `nudge-retry`. These are expected
+  transient states that the next pass resolves; they are visible in the summary
+  but do not fail the run.
 
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final

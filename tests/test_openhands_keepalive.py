@@ -300,14 +300,58 @@ class NudgeRecoveryTests(unittest.TestCase):
 
     def test_send_nudge_function_exists_and_supports_dry_run(self):
         self.assertTrue(callable(MODULE.send_nudge))
-        self.assertTrue(
+        self.assertEqual(
             MODULE.send_nudge(
                 "https://app.all-hands.dev",
                 {},
                 "conversation-1",
                 "continue",
                 True,
-            )
+            ),
+            MODULE.NUDGE_SENT,
+        )
+
+    def _classify_nudge_failure(self, result):
+        conversation = {
+            "sandbox_status": "RUNNING",
+            "execution_status": "finished",
+            "updated_at": "2026-10-01T10:00:00Z",
+            "title": "idle agent",
+            "sandbox_id": "sandbox-1",
+        }
+        with patch.object(MODULE, "get_conversation", return_value=conversation):
+            with patch.object(
+                MODULE,
+                "latest_activity_ts",
+                return_value=MODULE.time.time() - 3600,
+            ):
+                with patch.object(MODULE, "send_nudge", return_value=result):
+                    return MODULE.check_conversation(
+                        "https://app.all-hands.dev",
+                        {},
+                        "conversation-1",
+                        self._args(),
+                        {
+                            "nudges": {},
+                            "last_resume": {},
+                            "new_conversations": set(),
+                        },
+                    )
+
+    def test_transient_nudge_failure_is_in_progress_not_risk(self):
+        outcome = self._classify_nudge_failure(MODULE.NUDGE_TRANSIENT)
+        self.assertEqual(outcome, "nudge-retry")
+        self.assertTrue(
+            MODULE.outcome_matches(outcome, MODULE.IN_PROGRESS_OUTCOMES)
+        )
+        self.assertFalse(MODULE.outcome_matches(outcome, MODULE.AT_RISK_OUTCOMES))
+
+    def test_permanent_nudge_failure_is_at_risk(self):
+        outcome = self._classify_nudge_failure(MODULE.NUDGE_PERMANENT)
+        self.assertEqual(outcome, "nudge-failed")
+        self.assertTrue(MODULE.outcome_matches(outcome, MODULE.AT_RISK_OUTCOMES))
+        self.assertFalse(
+            MODULE.outcome_matches(outcome, MODULE.IN_PROGRESS_OUTCOMES)
         )
 
     def test_sandbox_error_still_gets_nudged(self):
@@ -324,7 +368,7 @@ class NudgeRecoveryTests(unittest.TestCase):
             }
             MODULE.latest_activity_ts = lambda *args: MODULE.time.time() - 3600
             calls = []
-            MODULE.send_nudge = lambda *args: calls.append(args) or True
+            MODULE.send_nudge = lambda *args: calls.append(args) or MODULE.NUDGE_SENT
 
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
@@ -357,7 +401,7 @@ class NudgeRecoveryTests(unittest.TestCase):
             }
             MODULE.latest_activity_ts = lambda *args: 0.0
             calls = []
-            MODULE.send_nudge = lambda *args: calls.append(args) or True
+            MODULE.send_nudge = lambda *args: calls.append(args) or MODULE.NUDGE_SENT
 
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
@@ -388,7 +432,7 @@ class NudgeRecoveryTests(unittest.TestCase):
             }
             MODULE.latest_activity_ts = lambda *args: 0.0
             calls = []
-            MODULE.send_nudge = lambda *args: calls.append(args) or True
+            MODULE.send_nudge = lambda *args: calls.append(args) or MODULE.NUDGE_SENT
 
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
@@ -420,7 +464,7 @@ class NudgeRecoveryTests(unittest.TestCase):
             }
             MODULE.latest_activity_ts = lambda *args: MODULE.time.time() - 3600
             calls = []
-            MODULE.send_nudge = lambda *args: calls.append(args) or True
+            MODULE.send_nudge = lambda *args: calls.append(args) or MODULE.NUDGE_SENT
 
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
@@ -669,7 +713,7 @@ class NudgeHygieneTests(unittest.TestCase):
                     lambda *a: MODULE.time.time() - activity_offset
                 )
             calls = []
-            MODULE.send_nudge = lambda *a: calls.append(a) or True
+            MODULE.send_nudge = lambda *a: calls.append(a) or MODULE.NUDGE_SENT
             MODULE.fetch_recent_events = lambda *a, **k: events
             MODULE.try_resume = lambda *a: resume
             # Oikea odotus kest\u00e4\u00e4 resume_wait_seconds; sen semantiikka on
@@ -1073,7 +1117,7 @@ class SendNudgeFallbackTests(unittest.TestCase):
 
     def test_conflict_falls_back_to_runtime_events(self):
         ok, urls = self._send(409)
-        self.assertTrue(ok)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
         self.assertTrue(any(url.endswith("/events") for url in urls))
 
     def test_success_does_not_call_the_runtime_api(self):
@@ -1091,7 +1135,7 @@ class SendNudgeFallbackTests(unittest.TestCase):
             )
         finally:
             MODULE.requests = original
-        self.assertTrue(ok)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
         self.assertFalse(any(url.endswith("/events") for url in fake.urls))
 
     def test_retry_after_header_is_respected(self):
@@ -1119,7 +1163,66 @@ class SendNudgeFallbackTests(unittest.TestCase):
             MODULE.time.sleep = original_sleep
         apps = [url for url in fake.urls if url.endswith("/send-message")]
         self.assertEqual(len(apps), 2)
-        self.assertTrue(ok)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
+
+    def test_transient_failure_without_runtime_is_retried_next_pass(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _NudgeRequests(503)
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            result = MODULE.send_nudge(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "text",
+                False,
+                {},
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual(result, MODULE.NUDGE_TRANSIENT)
+
+    def test_permanent_failure_without_runtime_is_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _NudgeRequests(400)
+            MODULE.requests = fake
+            result = MODULE.send_nudge(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "text",
+                False,
+                {},
+            )
+        finally:
+            MODULE.requests = original
+        apps = [url for url in fake.urls if url.endswith("/send-message")]
+        self.assertEqual(len(apps), 1)
+        self.assertEqual(result, MODULE.NUDGE_PERMANENT)
+
+    def test_network_error_without_runtime_is_transient(self):
+        class TimeoutRequests:
+            def post(self, *args, **kwargs):
+                raise RuntimeError("ReadTimeout")
+
+        original = MODULE.requests
+        try:
+            MODULE.requests = TimeoutRequests()
+            result = MODULE.send_nudge(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "text",
+                False,
+                {},
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(result, MODULE.NUDGE_TRANSIENT)
 
 
 class ArchivedConversationTests(unittest.TestCase):
@@ -1186,7 +1289,7 @@ class ArchivedConversationTests(unittest.TestCase):
             )
         finally:
             MODULE.requests = original
-        self.assertTrue(ok)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
 
     def test_check_conversation_turns_a_gone_conversation_into_recovery(self):
         original_get = MODULE.get_conversation
@@ -1460,7 +1563,7 @@ class ResumeRecoveryTests(unittest.TestCase):
             )
             MODULE.try_resume = lambda *a: resume
             calls = []
-            MODULE.send_nudge = lambda *a: calls.append(a) or True
+            MODULE.send_nudge = lambda *a: calls.append(a) or MODULE.NUDGE_SENT
             MODULE.time.sleep = lambda *a: None
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
@@ -1542,7 +1645,7 @@ class ResumeRecoveryTests(unittest.TestCase):
             MODULE.latest_activity_ts = lambda *a: MODULE.time.time() - 3600
             MODULE.try_resume = lambda *a: True
             nudged_when = []
-            MODULE.send_nudge = lambda *a: nudged_when.append(list(seen)) or True
+            MODULE.send_nudge = lambda *a: nudged_when.append(list(seen)) or MODULE.NUDGE_SENT
             MODULE.time.sleep = lambda *a: None
             outcome = MODULE.check_conversation(
                 "https://app.all-hands.dev",
