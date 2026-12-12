@@ -60,6 +60,13 @@ A resume request is classified the same way. A timeout, `409`, or retryable
 `5xx` becomes `resume-retry` and is retried on the next pass; a permanent error
 becomes `resume-failed` and remains at risk.
 
+The retry count is persisted in `.keepalive-state.json` under hashed conversation
+keys and restored/saved with the Actions cache, so a retry that never clears
+cannot stay green forever. After `OPENHANDS_RETRY_ALERT_AFTER` consecutive runs
+(default 4) the outcome becomes `nudge-retry-stuck` or `resume-retry-stuck`,
+which is at risk and fails the run when `OPENHANDS_FAIL_ON_RISK=true`. A healthy
+outcome clears the counter, and a dry run never changes it.
+
 ### Loop mode never stops
 
 In `loop` mode there is **no stop token**. An agent cannot end the loop by
@@ -264,6 +271,8 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_RUN_BUDGET_SECONDS` | `420` | wall-clock budget for one `--once` run (`0` disables) |
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |
 | `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
+| `OPENHANDS_RETRY_ALERT_AFTER` | `4` | consecutive transient retries before the outcome becomes at risk |
+| `OPENHANDS_STATE_FILE` | — | path for retry state between runs; the workflow uses `.keepalive-state.json` |
 | `OPENHANDS_TITLE_SYNC` | `true` | keep conversation titles starting with the repository name |
 | `OPENHANDS_VERBOSE` | `false` | local only: disable redaction |
 | `OPENHANDS_AUTO_DISCOVER` | `false` | discover conversations instead of using seeds |

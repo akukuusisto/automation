@@ -1,3 +1,5 @@
 __pycache__/
 *.pyc
 .freebuff/
+.keepalive-state.json
+.keepalive-state.json.tmp
