@@ -53,6 +53,7 @@ PAUSED_SLEEPY = "sleepy01-1111-2222-3333-444444444444"
 PAUSED_STUCK = "stuck001-1111-2222-3333-444444444444"
 FAILING_NUDGE = "nudge001-1111-2222-3333-444444444444"
 TRANSIENT_NUDGE = "nudge002-1111-2222-3333-444444444444"
+TRANSIENT_RESUMED_NUDGE = "nudge003-1111-2222-3333-444444444444"
 
 # Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
@@ -444,6 +445,55 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         for name, ok in (
             ("exit code 0 for a transient nudge", proc.returncode == 0),
             ("the outcome is nudge-retry", "nudge-retry" in proc.stdout),
+            ("no replacement conversation is started", not start_posts),
+            ("the summary lists it as in progress", "In progress (1)" in summary),
+            ("the summary does not call it a risk", "At risk (0)" in summary),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), _posted_paths, proc.stdout, summary)
+            )
+
+    def test_resumed_transient_nudge_failure_is_in_progress(self):
+        """The 20:30 failure mode: resume succeeds, then the nudge times out."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[TRANSIENT_RESUMED_NUDGE] = conversation(
+                TRANSIENT_RESUMED_NUDGE,
+                "org/resumed",
+                "2026-10-02T10:00:00Z",
+                "PAUSED",
+                None,
+                OLD,
+            )
+            TRANSIENT_NUDGE_IDS.add(TRANSIENT_RESUMED_NUDGE)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(
+                    tmp_dir,
+                    dry_run=False,
+                    extra_env={
+                        "OPENHANDS_FAIL_ON_RISK": "1",
+                        "OPENHANDS_RESUME_WAIT_SECONDS": "10",
+                        "OPENHANDS_RESUME_POLL_INTERVAL": "1",
+                    },
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            TRANSIENT_NUDGE_IDS.discard(TRANSIENT_RESUMED_NUDGE)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("exit code 0 for a resumed transient nudge", proc.returncode == 0),
+            ("the outcome keeps the resumed prefix", "resumed->nudge-retry" in proc.stdout),
             ("no replacement conversation is started", not start_posts),
             ("the summary lists it as in progress", "In progress (1)" in summary),
             ("the summary does not call it a risk", "At risk (0)" in summary),
