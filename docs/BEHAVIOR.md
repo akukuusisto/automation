@@ -218,7 +218,7 @@ sections:
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
 repository outcome is unresolved. A successfully recovered outcome such as
-`nudge-failed->running` is shown under Recovered and does not fail the run.
+`sandbox-missing->running` is shown under Recovered and does not fail the run.
 
 ## Public repository
 
