@@ -252,6 +252,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope |
 | `OPENHANDS_SKIP_IDS` | — | conversations to ignore |
 | `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; excluded repositories are never managed |
+| `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore |
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
 | `OPENHANDS_NUDGE_MODE` | `loop` | `loop` (never stops) or `task` (`DONE` stops) |
 | `OPENHANDS_IDLE_TIMEOUT` | `900` | idle seconds before a nudge is considered |
@@ -262,6 +263,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_RESUME_POLL_INTERVAL` | `5` | poll interval while waiting for `RUNNING` |
 | `OPENHANDS_RUN_BUDGET_SECONDS` | `420` | wall-clock budget for one `--once` run (`0` disables) |
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |
+| `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
 | `OPENHANDS_TITLE_SYNC` | `true` | keep conversation titles starting with the repository name |
 | `OPENHANDS_VERBOSE` | `false` | local only: disable redaction |
 | `OPENHANDS_AUTO_DISCOVER` | `false` | discover conversations instead of using seeds |
