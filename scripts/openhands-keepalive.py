@@ -61,8 +61,9 @@ TERMINAL_OUTCOMES = (
 NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # Nämä ovat odotettuja välitiloja, jotka seuraava kierros ratkaisee. Ne
 # näytetään yhteenvedossa, mutta eivät kaada ajoa: resume-pyyntö on lähtenyt ja
-# sandbox on vielä STARTING, eli mitään ei ole epäonnistunut.
-IN_PROGRESS_OUTCOMES = {"starting", "resuming"}
+# sandbox on vielä STARTING, tai nudge epäonnistui tilapäisesti ja yritetään
+# uudelleen seuraavalla kierroksella.
+IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry"}
 AT_RISK_OUTCOMES = {
     "stalled",
     "nudge-failed",
@@ -79,11 +80,17 @@ AT_RISK_OUTCOMES = {
     "starting-stuck",
     "not-running",
 }
-TRANSIENT_STATUSES = (429, 500, 502, 503, 504)
+TRANSIENT_STATUSES = (408, 429, 500, 502, 503, 504)
 # 404/410 send-messagesta tarkoittaa ett\u00e4 conversation on arkistoitu tai
 # poistettu. Sandboxia ei ole en\u00e4\u00e4 olemassa, joten nudge ei voi koskaan menn\u00e4
 # l\u00e4pi: conversation pit\u00e4\u00e4 korvata uudella.
 GONE_STATUSES = (404, 410)
+
+# send_nudge palauttaa yhden näistä. Tilapäinen virhe ei ole riski: seuraava
+# keepalive-kierros yrittää samaa conversationia uudelleen.
+NUDGE_SENT = "sent"
+NUDGE_TRANSIENT = "transient"
+NUDGE_PERMANENT = "permanent"
 
 # --- Julkisen repon suojaus -------------------------------------------------
 # Actions-logit ja step summaryt ovat julkisessa repossa julkisia, joten
@@ -814,10 +821,14 @@ def parse_retry_after(headers, default=2.0, cap=30.0) -> float:
 
 
 def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=None):
-    """Send a user nudge to an existing conversation, with runtime fallback."""
+    """Send a user nudge to an existing conversation, with runtime fallback.
+
+    Returns NUDGE_SENT, NUDGE_TRANSIENT, or NUDGE_PERMANENT. A transient
+    failure is retried by the next keepalive pass; it is not conversation loss.
+    """
     if dry_run:
         print("  DRY-RUN: nudgea ei lähetetty")
-        return True
+        return NUDGE_SENT
 
     payload = {
         "role": "user",
@@ -825,6 +836,7 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
         "content": [{"type": "text", "text": text}],
     }
     last_status = None
+    last_error = None
     for attempt in (1, 2):
         try:
             r = requests.post(
@@ -835,7 +847,7 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
             )
             if r.status_code < 300:
                 print(f"  send-message OK (HTTP {r.status_code})")
-                return True
+                return NUDGE_SENT
             print(f"  send-message -> HTTP {r.status_code}")
             last_status = r.status_code
             if attempt == 1 and r.status_code in TRANSIENT_STATUSES:
@@ -848,24 +860,30 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
                     time.sleep(delay)
                     continue
         except Exception as exc:
+            last_error = exc
             print(f"  send-message virhe: {safe_error_label(exc)}")
         break
 
-    # Arkistoitu tai poistettu conversation: sandboxia ei ole en\u00e4\u00e4 olemassa,
-    # joten nudge ei voi koskaan menn\u00e4 l\u00e4pi. T\u00e4m\u00e4 ei ole tilap\u00e4inen virhe
-    # vaan menetetty conversation -> kutsuja hoitaa korvauksen.
+    # Arkistoitu tai poistettu conversation: sandboxia ei ole enää olemassa,
+    # joten nudge ei voi koskaan mennä läpi. Kutsuja hoitaa korvauksen.
     if last_status in GONE_STATUSES:
         raise ConversationNotFound(conversation_id)
 
-    # 409 tarkoittaa ett\u00e4 sandbox ei ole valmis vastaanottamaan viesti\u00e4:
-    # kokeillaan viel\u00e4 runtime-fallbackia ennen kuin todetaan ett\u00e4 nudge
-    # ei mennyt l\u00e4pi.
+    transient = (
+        last_error is not None
+        or last_status == 409
+        or last_status in TRANSIENT_STATUSES
+    )
+
+    # 409 tarkoittaa, että sandbox ei ole valmis vastaanottamaan viestiä:
+    # kokeillaan vielä runtime-fallbackia ennen kuin todetaan, ettei nudge
+    # mennyt läpi.
     conv = conversation or {}
     conv_url = (conv.get("conversation_url") or "").rstrip("/")
     session_key = conv.get("session_api_key") or ""
     if not conv_url or not session_key:
         print("  fallback: conversation_url/session_api_key puuttuu")
-        return False
+        return NUDGE_TRANSIENT if transient else NUDGE_PERMANENT
 
     try:
         rh = {"X-Session-API-Key": session_key, "Content-Type": "application/json"}
@@ -886,12 +904,14 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
                 print(f"  runtime run -> {rr.status_code}")
             except Exception:
                 pass
-            return True
+            return NUDGE_SENT
         print(f"  runtime events -> HTTP {r.status_code}")
-        return False
+        if r.status_code == 409 or r.status_code in TRANSIENT_STATUSES:
+            return NUDGE_TRANSIENT
+        return NUDGE_PERMANENT
     except Exception as exc:
         print(f"  runtime fallback virhe: {safe_error_label(exc)}")
-        return False
+        return NUDGE_TRANSIENT
 
 
 def start_conversation(base_url, headers, repository, text, dry_run, poll_attempts=12):
@@ -1171,9 +1191,14 @@ def check_conversation(base_url, headers, conv_id, args, state):
                             "conversation on jumissa, vaaditaan palautus."
                         )
                         return resume_prefix + "stalled"
-                if send_nudge(base_url, headers, conv_id, args.nudge, dry_run, conversation):
+                nudge_result = send_nudge(
+                    base_url, headers, conv_id, args.nudge, dry_run, conversation
+                )
+                if nudge_result == NUDGE_SENT:
                     state["nudges"][conv_id] = nudges + 1
                     return resume_prefix + ("dry-nudge" if dry_run else "nudged")
+                if nudge_result == NUDGE_TRANSIENT:
+                    return resume_prefix + "nudge-retry"
                 return resume_prefix + "nudge-failed"
             return resume_prefix + "paused"
 
@@ -1225,9 +1250,14 @@ def check_conversation(base_url, headers, conv_id, args, state):
                     )
                     return "stalled"
             print(f"  Pys\u00e4htynyt ({execution_status}), {idle_for}s idle -> nudge")
-            if send_nudge(base_url, headers, conv_id, args.nudge, dry_run, conversation):
+            nudge_result = send_nudge(
+                base_url, headers, conv_id, args.nudge, dry_run, conversation
+            )
+            if nudge_result == NUDGE_SENT:
                 state["nudges"][conv_id] = nudges + 1
                 return "dry-nudge" if dry_run else "nudged"
+            if nudge_result == NUDGE_TRANSIENT:
+                return "nudge-retry"
             return "nudge-failed"
         return "unknown"
     except ConversationNotFound:
