@@ -157,7 +157,13 @@ ready. Therefore:
   look "just active" and then wait a whole nudge interval (30 min) before it was
   ever asked to work again;
 - a conversation that was *not* past the threshold is only resumed, reported as
-  `resumed`, and the next pass decides whether a nudge is due.
+  `resumed`, and the next pass decides whether a nudge is due;
+- if the sandbox is still `STARTING` after the resume wait, the outcome is
+  `resuming`: the resume request succeeded and the sandbox is still coming up.
+  This is an expected in-progress state, not a failure, and the next pass
+  continues from it. It is listed under **In progress** in the step summary and
+  does not make `OPENHANDS_FAIL_ON_RISK` fail the run. A resume that the API
+  refuses is `resume-failed`, which is a real risk.
 
 ## Message delivery
 
@@ -190,7 +196,7 @@ ready. Therefore:
 
 ## Observability
 
-The step summary contains the per-repository outcome table plus two explicit
+The step summary contains the per-repository outcome table plus three explicit
 sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
@@ -198,6 +204,9 @@ sections:
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
+- **In progress** — `starting`, `resuming`. These are expected transient states
+  that the next pass resolves; they are visible in the summary but do not fail the
+  run.
 
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final

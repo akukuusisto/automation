@@ -48,6 +48,10 @@ TERMINAL_OUTCOMES = (
     "replacement-start-skipped",
 )
 NEEDS_HUMAN_OUTCOMES = {"confirmation"}
+# Nämä ovat odotettuja välitiloja, jotka seuraava kierros ratkaisee. Ne
+# näytetään yhteenvedossa, mutta eivät kaada ajoa: resume-pyyntö on lähtenyt ja
+# sandbox on vielä STARTING, eli mitään ei ole epäonnistunut.
+IN_PROGRESS_OUTCOMES = {"starting", "resuming"}
 AT_RISK_OUTCOMES = {
     "stalled",
     "nudge-failed",
@@ -60,7 +64,6 @@ AT_RISK_OUTCOMES = {
     "budget-exhausted",
     "idle-unknown",
     "resume-failed",
-    "resuming",
     "replacement-start-skipped",
     "starting-stuck",
     "not-running",
@@ -1365,10 +1368,14 @@ def write_step_summary(results):
         needs_human = [
             (r, c, o) for r, c, o in results if final_outcome(o) in NEEDS_HUMAN_OUTCOMES
         ]
+        in_progress = [
+            (r, c, o) for r, c, o in results if final_outcome(o) in IN_PROGRESS_OUTCOMES
+        ]
 
         for title, entries in (
             (f"At risk ({len(at_risk)})", at_risk),
             (f"Needs human ({len(needs_human)})", needs_human),
+            (f"In progress ({len(in_progress)})", in_progress),
         ):
             lines.append("")
             lines.append(f"**{title}**")

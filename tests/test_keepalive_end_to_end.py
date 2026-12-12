@@ -50,6 +50,12 @@ BETA_STALLED = "busy0001-1111-2222-3333-444444444444"
 GAMMA_FRESH = "gamma001-1111-2222-3333-444444444444"
 DELTA_HUMAN = "delta001-1111-2222-3333-444444444444"
 PAUSED_SLEEPY = "sleepy01-1111-2222-3333-444444444444"
+PAUSED_STUCK = "stuck001-1111-2222-3333-444444444444"
+
+# Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
+# hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
+# resume-odotuksen aikana.
+STUCK_SANDBOXES = set()
 
 CONVERSATIONS = {
     # newest conversation lost its sandbox -> an older live one must be canonical
@@ -113,9 +119,10 @@ class _FakeOpenHands(BaseHTTPRequestHandler):
         # resume on vastaanotettu, joten pollaus näkee STARTING -> RUNNING.
         if self.path.endswith("/resume"):
             sandbox_id = self.path.split("/api/v1/sandboxes/")[1].split("/")[0]
+            next_status = "STARTING" if sandbox_id in STUCK_SANDBOXES else "RUNNING"
             for item in CONVERSATIONS.values():
                 if item.get("sandbox_id") == sandbox_id:
-                    item["sandbox_status"] = "RUNNING"
+                    item["sandbox_status"] = next_status
         self._send({"ok": True})
 
 
@@ -275,6 +282,63 @@ class KeepaliveEndToEndTests(unittest.TestCase):
             self.fail(
                 "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
                 % (", ".join(failures), posts, proc.stdout, summary)
+            )
+
+
+    def test_slow_resume_is_in_progress_and_does_not_fail_the_run(self):
+        """Resume, jonka sandbox ei ehdi RUNNING-tilaan, ei ole riski.
+
+        Resume-pyyntö onnistui ja sandbox on STARTING. Seuraava kierros jatkaa
+        siitä. Ennen tätä korjausta `resuming` kuului AT_RISK_OUTCOMES-joukkoon,
+        joten `OPENHANDS_FAIL_ON_RISK=true` kaatoi koko ajon ja tuotti turhan
+        hälytyksen jokaisesta hitaasta sandboxista.
+        """
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        sandbox = "sandbox-" + PAUSED_STUCK[:8]
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[PAUSED_STUCK] = conversation(
+                PAUSED_STUCK,
+                "org/stuck",
+                "2026-10-02T10:00:00Z",
+                "PAUSED",
+                None,
+                OLD,
+            )
+            STUCK_SANDBOXES.add(sandbox)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(
+                    tmp_dir,
+                    dry_run=False,
+                    extra_env={
+                        "OPENHANDS_RESUME_WAIT_SECONDS": "2",
+                        "OPENHANDS_RESUME_POLL_INTERVAL": "1",
+                        "OPENHANDS_FAIL_ON_RISK": "1",
+                    },
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            STUCK_SANDBOXES.discard(sandbox)
+
+        failures = []
+        for name, ok in (
+            ("exit code 0 despite fail-on-risk", proc.returncode == 0),
+            ("the outcome is resuming", "resuming" in proc.stdout),
+            ("the summary lists it as in progress", "In progress (1)" in summary),
+            ("the summary does not call it a risk", "At risk (0)" in summary),
+            ("a refused resume would still be a risk",
+             "resume-failed" not in summary),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), proc.stdout, summary)
             )
 
 
