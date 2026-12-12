@@ -22,9 +22,11 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
    recovery path can attempt to repair it; only use a `MISSING` candidate when
    every candidate is missing.
 7. Loss recovery runs when the selected conversation is missing, not found,
-   stalled, or unable to accept a nudge. Reuse an older conversation where possible,
-   or start a replacement when no reusable conversation exists and no recent
-   start-task is active.
+   stalled, starting-stuck, or not running. Reuse an older conversation where
+   possible, or start a replacement when no reusable conversation exists and no
+   recent start-task is active. A failed nudge is **not** loss: the sandbox may
+   still be healthy, so it is reported as `nudge-failed` and retried on the next
+   pass instead of replacing a live conversation.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 
@@ -37,6 +39,11 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
 | `PAUSED` | any | Resume (cooldown); after it is confirmed `RUNNING`, nudge in the same pass if the conversation was already past the idle threshold |
 | `MISSING` | any | Loss recovery (older conversation, or a new one) |
 | any | agent stopped in `task` mode with exactly `DONE` | Stop managing that conversation |
+
+A nudge that cannot be delivered is reported as `nudge-failed` and retried on the
+next pass. It does not trigger recovery or replace the conversation: the sandbox
+may still be healthy, and a transient API error must not create a duplicate
+agent.
 
 ### Loop mode never stops
 

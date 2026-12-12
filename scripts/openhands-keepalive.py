@@ -38,7 +38,18 @@ class ConversationNotFound(RuntimeError):
 
 
 # outcome-luokat: mik\u00e4 vaatii palautuksen, mik\u00e4 n\u00e4kyy ihmiselle
-RECOVERY_OUTCOMES = ("sandbox-missing", "not-found", "stalled", "nudge-failed", "starting-stuck", "not-running")
+# Nudge-virhe ei ole menetetty conversation: sandbox voi olla RUNNING ja
+# seuraava kierros voi lähettää nuden uudelleen. Siksi se ei laukaise
+# recoveryä eikä korvaa tervettä conversationia. Vain oikeasti menetetty tai
+# käyttökelvoton conversation (MISSING, not-found, stalled, starting-stuck,
+# not-running) palautetaan.
+RECOVERY_OUTCOMES = (
+    "sandbox-missing",
+    "not-found",
+    "stalled",
+    "starting-stuck",
+    "not-running",
+)
 TERMINAL_OUTCOMES = (
     "done",
     "stalled",

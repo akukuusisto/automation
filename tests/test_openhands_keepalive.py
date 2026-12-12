@@ -948,8 +948,11 @@ class StepSummaryRedactionTests(unittest.TestCase):
 
 
 class OutcomeMatchingTests(unittest.TestCase):
-    def test_nudge_failure_is_recoverable_and_final_state_is_used(self):
-        self.assertTrue(MODULE.outcome_matches("nudge-failed", MODULE.RECOVERY_OUTCOMES))
+    def test_nudge_failure_is_not_recovery_but_final_state_is_used(self):
+        self.assertFalse(
+            MODULE.outcome_matches("nudge-failed", MODULE.RECOVERY_OUTCOMES)
+        )
+        self.assertIn("nudge-failed", MODULE.AT_RISK_OUTCOMES)
         self.assertEqual(MODULE.final_outcome("nudge-failed->running"), "running")
         self.assertEqual(MODULE.final_outcome("nudge-failed->replacement-failed"),
                          "replacement-failed")

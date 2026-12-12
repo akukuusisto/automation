@@ -51,11 +51,15 @@ GAMMA_FRESH = "gamma001-1111-2222-3333-444444444444"
 DELTA_HUMAN = "delta001-1111-2222-3333-444444444444"
 PAUSED_SLEEPY = "sleepy01-1111-2222-3333-444444444444"
 PAUSED_STUCK = "stuck001-1111-2222-3333-444444444444"
+FAILING_NUDGE = "nudge001-1111-2222-3333-444444444444"
 
 # Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
 # resume-odotuksen aikana.
 STUCK_SANDBOXES = set()
+# Conversationit, joiden send-message hylätään pysyvästi. Nuden epäonnistuminen
+# ei saa korvata tervettä conversationia.
+FAILING_NUDGE_IDS = set()
 
 CONVERSATIONS = {
     # newest conversation lost its sandbox -> an older live one must be canonical
@@ -115,6 +119,11 @@ class _FakeOpenHands(BaseHTTPRequestHandler):
 
     def do_POST(self):
         _posted_paths.append(self.path)
+        if self.path.endswith("/send-message"):
+            conversation_id = self.path.split("/api/v1/app-conversations/")[1].split("/")[0]
+            if conversation_id in FAILING_NUDGE_IDS:
+                self._send({"detail": "nudge rejected"}, 400)
+                return
         # Resume on asynkroninen: sandbox siirtyy RUNNING-tilaan vasta kun
         # resume on vastaanotettu, joten pollaus näkee STARTING -> RUNNING.
         if self.path.endswith("/resume"):
@@ -339,6 +348,56 @@ class KeepaliveEndToEndTests(unittest.TestCase):
             self.fail(
                 "failed checks: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
                 % (", ".join(failures), proc.stdout, summary)
+            )
+
+
+    def test_failed_nudge_does_not_replace_a_live_conversation(self):
+        """Nuden epäonnistuminen ei ole conversationin menetys.
+
+        Sandbox on RUNNING ja agentti vain finished. Jos send-message hylätään,
+        seuraava kierros voi yrittää uudelleen. Recovery ei saa käynnistää
+        uutta conversationia, koska se loisi duplikaattiagentin.
+        """
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[FAILING_NUDGE] = conversation(
+                FAILING_NUDGE,
+                "org/nudge",
+                "2026-10-02T10:00:00Z",
+                "RUNNING",
+                "finished",
+                OLD,
+            )
+            FAILING_NUDGE_IDS.add(FAILING_NUDGE)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(
+                    tmp_dir,
+                    dry_run=False,
+                    extra_env={"OPENHANDS_FAIL_ON_RISK": "1"},
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            FAILING_NUDGE_IDS.discard(FAILING_NUDGE)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("exit code 4 for an unresolved nudge", proc.returncode == 4),
+            ("the outcome is nudge-failed", "nudge-failed" in proc.stdout),
+            ("no replacement conversation is started", not start_posts),
+            ("the summary reports it at risk", "At risk (1)" in summary),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), _posted_paths, proc.stdout, summary)
             )
 
 
