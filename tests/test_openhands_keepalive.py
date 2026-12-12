@@ -953,8 +953,9 @@ class OutcomeMatchingTests(unittest.TestCase):
             MODULE.outcome_matches("nudge-failed", MODULE.RECOVERY_OUTCOMES)
         )
         self.assertIn("nudge-failed", MODULE.AT_RISK_OUTCOMES)
-        self.assertEqual(MODULE.final_outcome("nudge-failed->running"), "running")
-        self.assertEqual(MODULE.final_outcome("nudge-failed->replacement-failed"),
+        self.assertEqual(MODULE.final_outcome("nudge-failed"), "nudge-failed")
+        self.assertEqual(MODULE.final_outcome("sandbox-missing->running"), "running")
+        self.assertEqual(MODULE.final_outcome("sandbox-missing->replacement-failed"),
                          "replacement-failed")
 
     def test_safe_error_label_never_exposes_exception_text(self):
