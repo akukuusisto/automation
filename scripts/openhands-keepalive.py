@@ -545,7 +545,7 @@ def group_conversations_by_repository(
             continue
         if cid in skip_ids:
             continue
-        groups.setdefault(repository, []).append(item)
+        groups.setdefault(normalized_repository, []).append(item)
 
     for repository, candidates in groups.items():
         candidates.sort(
@@ -1045,7 +1045,8 @@ def has_recent_start_task(
             status = str(task.get("status", "")).upper()
             if (
                 status in active_statuses
-                and _repository_from_start_task(task) == repository
+                and normalize_repository_name(_repository_from_start_task(task))
+                == normalize_repository_name(repository)
             ):
                 print(
                     f"  start-task: aktiivinen/recent l\u00f6ytyy jo: "
