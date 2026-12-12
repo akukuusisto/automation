@@ -467,6 +467,73 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                 % (", ".join(failures), _posted_paths, proc.stdout, summary)
             )
 
+    def test_repeated_transient_nudge_becomes_at_risk(self):
+        """Kaksi peräkkäistä transienttia nudgea ei saa jäädä ikuisesti vihreäksi."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[TRANSIENT_NUDGE] = conversation(
+                TRANSIENT_NUDGE,
+                "org/transient",
+                "2026-10-02T10:00:00Z",
+                "RUNNING",
+                "finished",
+                OLD,
+            )
+            TRANSIENT_NUDGE_IDS.add(TRANSIENT_NUDGE)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                state_path = str(pathlib.Path(tmp_dir) / "retry-state.json")
+                env = {
+                    "OPENHANDS_FAIL_ON_RISK": "1",
+                    "OPENHANDS_STATE_FILE": state_path,
+                    "OPENHANDS_RETRY_ALERT_AFTER": "2",
+                }
+                first_proc, first_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+                _posted_paths.clear()
+                second_proc, second_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+                state_written = os.path.exists(state_path)
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            TRANSIENT_NUDGE_IDS.discard(TRANSIENT_NUDGE)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("the first retry stays green", first_proc.returncode == 0),
+            ("the first run reports a retry", "nudge-retry" in first_proc.stdout),
+            ("the first summary is in progress", "In progress (1)" in first_summary),
+            ("the state file is written", state_written),
+            ("the second retry fails the run", second_proc.returncode == 4),
+            (
+                "the second run reports a stuck retry",
+                "nudge-retry-stuck" in second_proc.stdout,
+            ),
+            ("the second summary is at risk", "At risk (1)" in second_summary),
+            ("no replacement conversation is started", not start_posts),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- first stdout ---\n%s\n"
+                "--- second stdout ---\n%s\n--- second summary ---\n%s"
+                % (
+                    ", ".join(failures),
+                    _posted_paths,
+                    first_proc.stdout,
+                    second_proc.stdout,
+                    second_summary,
+                )
+            )
+
     def test_resumed_transient_nudge_failure_is_in_progress(self):
         """The 20:30 failure mode: resume succeeds, then the nudge times out."""
         import tempfile

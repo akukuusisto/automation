@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -64,9 +65,12 @@ NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # sandbox on vielä STARTING, tai resume/nudge epäonnistui tilapäisesti ja
 # yritetään uudelleen seuraavalla kierroksella.
 IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry", "resume-retry"}
+RETRY_OUTCOMES = {"nudge-retry", "resume-retry"}
 AT_RISK_OUTCOMES = {
     "stalled",
     "nudge-failed",
+    "nudge-retry-stuck",
+    "resume-retry-stuck",
     "replacement-failed",
     "http-error",
     "net-error",
@@ -371,6 +375,17 @@ def parse_args():
     parser.add_argument("--resume-wait-seconds", type=int, default=int(os.getenv("OPENHANDS_RESUME_WAIT_SECONDS", "90")))
     parser.add_argument("--resume-poll-interval", type=int, default=int(os.getenv("OPENHANDS_RESUME_POLL_INTERVAL", "5")))
     parser.add_argument(
+        "--retry-alert-after",
+        type=int,
+        default=int(os.getenv("OPENHANDS_RETRY_ALERT_AFTER", "4")),
+        help="Kuinka monen peräkkäisen transientin retryn jälkeen tila on riski",
+    )
+    parser.add_argument(
+        "--state-file",
+        default=os.getenv("OPENHANDS_STATE_FILE", ""),
+        help="Polku, johon peräkkäiset retryt tallennetaan ajokertojen välillä",
+    )
+    parser.add_argument(
         "--fail-on-attention",
         action="store_true",
         default=_env_bool("OPENHANDS_FAIL_ON_ATTENTION"),
@@ -481,6 +496,101 @@ def is_ignored_probe_conversation(item, prefixes=None):
         if not remainder or remainder[0].isspace() or remainder[0] in ":-—(":
             return True
     return False
+
+
+def retry_state_key(conversation_id):
+    """Hash conversation IDs so the shared cache never contains raw UUIDs."""
+    return hashlib.sha256(conversation_id.encode("utf-8")).hexdigest()
+
+
+def load_retry_streaks(path):
+    """Load consecutive transient-retry counts from the previous run."""
+    if not path:
+        return {}
+    try:
+        with open(path, encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        print(f"  retry-tilan luku epäonnistui: {safe_error_label(exc)}")
+        return {}
+    raw = payload.get("retry_streaks") if isinstance(payload, dict) else None
+    if not isinstance(raw, dict):
+        return {}
+    streaks = {}
+    for conversation_id, record in raw.items():
+        if not isinstance(conversation_id, str) or not isinstance(record, dict):
+            continue
+        outcome = record.get("outcome")
+        try:
+            count = int(record.get("count", 0))
+        except (TypeError, ValueError):
+            continue
+        if outcome in RETRY_OUTCOMES and count > 0:
+            streaks[conversation_id] = {"outcome": outcome, "count": count}
+    return streaks
+
+
+def save_retry_streaks(path, streaks):
+    """Persist retry streaks atomically so a crash cannot truncate the file."""
+    if not path:
+        return
+    try:
+        directory = os.path.dirname(os.path.abspath(path))
+        os.makedirs(directory, exist_ok=True)
+        temporary = path + ".tmp"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"version": 1, "retry_streaks": streaks},
+                handle,
+                sort_keys=True,
+            )
+        os.replace(temporary, path)
+    except Exception as exc:
+        print(f"  retry-tilan tallennus epäonnistui: {safe_error_label(exc)}")
+
+
+def update_retry_streak(streaks, conversation_id, outcome):
+    """Count consecutive retries of the same kind; clear on any other outcome."""
+    if not conversation_id:
+        return
+    key = final_outcome(outcome)
+    state_key = retry_state_key(conversation_id)
+    if key not in RETRY_OUTCOMES:
+        streaks.pop(state_key, None)
+        return
+    previous = streaks.get(state_key) or {}
+    count = int(previous.get("count", 0)) + 1 if previous.get("outcome") == key else 1
+    streaks[state_key] = {"outcome": key, "count": count}
+
+
+def escalate_stuck_retries(results, streaks, threshold):
+    """Turn a retry that has repeated across runs into an at-risk outcome."""
+    escalated = []
+    for repository, conversation_id, outcome in results:
+        key = final_outcome(outcome)
+        record = streaks.get(retry_state_key(conversation_id)) or {}
+        if (
+            key in RETRY_OUTCOMES
+            and record.get("outcome") == key
+            and int(record.get("count", 0)) >= threshold
+        ):
+            outcome = f"{outcome}-stuck"
+        escalated.append((repository, conversation_id, outcome))
+    return escalated
+
+
+def prune_retry_streaks(streaks, results):
+    """Drop streaks for conversations that are no longer checked."""
+    current = {
+        retry_state_key(conversation_id)
+        for _, conversation_id, _ in results
+        if conversation_id
+    }
+    for state_key in list(streaks):
+        if state_key not in current:
+            del streaks[state_key]
 
 
 def parse_updated_at(value: str) -> float:
@@ -1567,10 +1677,17 @@ def main():
     if args.max_stalled_nudges <= 0:
         print("--max-stalled-nudges pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
+    retry_alert_after = getattr(args, "retry_alert_after", 4)
+    if retry_alert_after <= 0:
+        print("--retry-alert-after pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
+    state_file = getattr(args, "state_file", "")
+    dry_run = getattr(args, "dry_run", False)
 
     base_url = args.base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+    retry_streaks = load_retry_streaks(state_file) if args.once and not dry_run else {}
     seed_ids = resolve_conversation_ids(args)
     skip_ids = resolve_skip_ids()
     skip_repositories = resolve_skip_repositories()
@@ -1664,7 +1781,14 @@ def main():
             outcome = f"{outcome}->{fallback_outcome}"
 
         results.append((repository, cid, outcome))
+        if args.once and not dry_run:
+            update_retry_streak(retry_streaks, cid, outcome)
         print()
+
+    if args.once and not dry_run:
+        results = escalate_stuck_retries(results, retry_streaks, retry_alert_after)
+        prune_retry_streaks(retry_streaks, results)
+        save_retry_streaks(state_file, retry_streaks)
 
     if args.once:
         write_step_summary(results)

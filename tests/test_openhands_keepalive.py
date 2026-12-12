@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -1916,6 +1917,87 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertTrue(ready)
 
 
+class RetryStreakTests(unittest.TestCase):
+    def test_streak_increments_only_for_the_same_retry(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {}
+        MODULE.update_retry_streak(streaks, "conv", "nudge-retry")
+        MODULE.update_retry_streak(streaks, "conv", "nudge-retry")
+        self.assertEqual(streaks[key], {"outcome": "nudge-retry", "count": 2})
+
+        MODULE.update_retry_streak(streaks, "conv", "resume-retry")
+        self.assertEqual(streaks[key], {"outcome": "resume-retry", "count": 1})
+
+        MODULE.update_retry_streak(streaks, "conv", "running")
+        self.assertNotIn(key, streaks)
+
+    def test_streak_is_cleared_by_a_healthy_outcome(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.update_retry_streak(streaks, "conv", "resumed->nudged")
+        self.assertEqual(streaks, {})
+
+    def test_threshold_turns_a_retry_into_an_at_risk_outcome(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        results = [("org/repo", "conv", "nudge-retry")]
+        escalated = MODULE.escalate_stuck_retries(results, streaks, 3)
+        self.assertEqual(escalated, [("org/repo", "conv", "nudge-retry-stuck")])
+        self.assertIn(
+            MODULE.final_outcome(escalated[0][2]), MODULE.AT_RISK_OUTCOMES
+        )
+
+    def test_threshold_keeps_an_early_retry_in_progress(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 2}}
+        results = [("org/repo", "conv", "nudge-retry")]
+        escalated = MODULE.escalate_stuck_retries(results, streaks, 3)
+        self.assertEqual(escalated, results)
+
+    def test_resumed_retry_escalates_with_the_prefix_intact(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        results = [("org/repo", "conv", "resumed->nudge-retry")]
+        escalated = MODULE.escalate_stuck_retries(results, streaks, 3)
+        self.assertEqual(
+            escalated, [("org/repo", "conv", "resumed->nudge-retry-stuck")]
+        )
+        self.assertEqual(MODULE.final_outcome(escalated[0][2]), "nudge-retry-stuck")
+
+    def test_stale_conversation_streak_is_pruned(self):
+        old_key = MODULE.retry_state_key("old")
+        current_key = MODULE.retry_state_key("current")
+        streaks = {
+            old_key: {"outcome": "nudge-retry", "count": 3},
+            current_key: {"outcome": "resume-retry", "count": 1},
+        }
+        MODULE.prune_retry_streaks(streaks, [("org/repo", "current", "resume-retry")])
+        self.assertEqual(
+            streaks, {current_key: {"outcome": "resume-retry", "count": 1}}
+        )
+
+    def test_state_file_round_trip(self):
+        streaks = {
+            MODULE.retry_state_key("conv"): {
+                "outcome": "resume-retry",
+                "count": 2,
+            }
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = str(pathlib.Path(tmp_dir) / "state.json")
+            MODULE.save_retry_streaks(path, streaks)
+            self.assertEqual(MODULE.load_retry_streaks(path), streaks)
+
+    def test_missing_or_corrupt_state_file_is_ignored(self):
+        self.assertEqual(MODULE.load_retry_streaks(""), {})
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            missing = str(pathlib.Path(tmp_dir) / "missing.json")
+            self.assertEqual(MODULE.load_retry_streaks(missing), {})
+            corrupt = pathlib.Path(tmp_dir) / "corrupt.json"
+            corrupt.write_text("{not json", encoding="utf-8")
+            self.assertEqual(MODULE.load_retry_streaks(str(corrupt)), {})
+
+
 class OutcomeClassificationTests(unittest.TestCase):
     def test_expected_transient_states_are_in_progress_not_risk(self):
         for outcome in ("starting", "resuming"):
@@ -1931,6 +2013,8 @@ class OutcomeClassificationTests(unittest.TestCase):
             "starting-stuck",
             "not-running",
             "budget-exhausted",
+            "nudge-retry-stuck",
+            "resume-retry-stuck",
         ):
             with self.subTest(outcome=outcome):
                 self.assertIn(outcome, MODULE.AT_RISK_OUTCOMES)
