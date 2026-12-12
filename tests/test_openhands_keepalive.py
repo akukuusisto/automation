@@ -179,6 +179,99 @@ class RepositorySelectionTests(unittest.TestCase):
             groups["example-org/keep-this-repo"][0]["id"], "kept"
         )
 
+    def test_probe_conversations_are_excluded_from_repository_groups(self):
+        excluded_probe_ids = set()
+        groups = MODULE.group_conversations_by_repository([
+            {
+                "id": "probe",
+                "selected_repository": "example-org/example-repo",
+                "title": "zz env probe - smoke test",
+                "created_at": "2026-10-15T08:00:00Z",
+                "sandbox_status": "RUNNING",
+                "execution_status": "running",
+            },
+            {
+                "id": "real-agent",
+                "selected_repository": "example-org/example-repo",
+                "title": "example-repo: keepalive",
+                "created_at": "2026-10-14T08:00:00Z",
+                "sandbox_status": "RUNNING",
+                "execution_status": "running",
+            },
+        ], excluded_probe_ids=excluded_probe_ids)
+        self.assertEqual(list(groups), ["example-org/example-repo"])
+        self.assertEqual(
+            [item["id"] for item in groups["example-org/example-repo"]],
+            ["real-agent"],
+        )
+        self.assertEqual(excluded_probe_ids, {"probe"})
+
+    def test_probe_prefix_requires_a_word_boundary(self):
+        groups = MODULE.group_conversations_by_repository([
+            {
+                "id": "not-a-probe",
+                "selected_repository": "example-org/example-repo",
+                "title": "zz env probes are useful",
+                "created_at": "2026-10-15T08:00:00Z",
+                "sandbox_status": "RUNNING",
+            },
+        ])
+        self.assertEqual(
+            [item["id"] for item in groups["example-org/example-repo"]],
+            ["not-a-probe"],
+        )
+
+    def test_empty_probe_prefix_list_disables_filtering(self):
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {
+                    "id": "probe",
+                    "selected_repository": "example-org/example-repo",
+                    "title": "zz env probe - smoke test",
+                    "created_at": "2026-10-15T08:00:00Z",
+                    "sandbox_status": "RUNNING",
+                },
+            ],
+            skip_title_prefixes=(),
+        )
+        self.assertEqual(
+            [item["id"] for item in groups["example-org/example-repo"]],
+            ["probe"],
+        )
+
+    def test_custom_probe_prefixes_come_from_the_environment(self):
+        with patch.dict(
+            "os.environ",
+            {"OPENHANDS_SKIP_TITLE_PREFIXES": "zz smoke, test harness"},
+        ):
+            groups = MODULE.group_conversations_by_repository([
+                {
+                    "id": "smoke",
+                    "selected_repository": "example-org/example-repo",
+                    "title": "zz smoke: api check",
+                    "created_at": "2026-10-15T08:00:00Z",
+                    "sandbox_status": "RUNNING",
+                },
+                {
+                    "id": "harness",
+                    "selected_repository": "example-org/example-repo",
+                    "title": "test harness (temporary)",
+                    "created_at": "2026-10-14T08:00:00Z",
+                    "sandbox_status": "RUNNING",
+                },
+                {
+                    "id": "real-agent",
+                    "selected_repository": "example-org/example-repo",
+                    "title": "example-repo: keepalive",
+                    "created_at": "2026-10-13T08:00:00Z",
+                    "sandbox_status": "RUNNING",
+                },
+            ])
+        self.assertEqual(
+            [item["id"] for item in groups["example-org/example-repo"]],
+            ["real-agent"],
+        )
+
     def test_main_succeeds_when_all_discovered_repositories_are_excluded(self):
         from types import SimpleNamespace
 

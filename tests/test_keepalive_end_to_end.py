@@ -55,6 +55,8 @@ FAILING_NUDGE = "nudge001-1111-2222-3333-444444444444"
 TRANSIENT_NUDGE = "nudge002-1111-2222-3333-444444444444"
 TRANSIENT_RESUMED_NUDGE = "nudge003-1111-2222-3333-444444444444"
 TRANSIENT_RESUME = "resume01-1111-2222-3333-444444444444"
+PROBE = "probe001-1111-2222-3333-444444444444"
+PROBE_REAL = "real0001-1111-2222-3333-444444444444"
 
 # Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
@@ -558,6 +560,57 @@ class KeepaliveEndToEndTests(unittest.TestCase):
             self.fail(
                 "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
                 % (", ".join(failures), _posted_paths, proc.stdout, summary)
+            )
+
+    def test_probe_conversation_is_never_nudged(self):
+        """Environment-probe ei saa tulla valituksi tai saada nudgea."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[PROBE] = conversation(
+                PROBE,
+                "org/probe",
+                "2026-10-03T10:00:00Z",
+                "RUNNING",
+                "finished",
+                OLD,
+                title="zz env probe - smoke test",
+            )
+            CONVERSATIONS[PROBE_REAL] = conversation(
+                PROBE_REAL,
+                "org/probe",
+                "2026-10-02T10:00:00Z",
+                "RUNNING",
+                "finished",
+                OLD,
+                title="probe: keepalive",
+            )
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(tmp_dir, dry_run=False)
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+
+        posts = list(_posted_paths)
+        probe_posts = [path for path in posts if PROBE in path]
+        real_posts = [path for path in posts if PROBE_REAL in path]
+        failures = []
+        for name, ok in (
+            ("exit code 0", proc.returncode == 0),
+            ("the probe gets no request", not probe_posts),
+            ("the real conversation is nudged", bool(real_posts)),
+            ("the probe is excluded by title prefix",
+             "excluded by title prefix" in proc.stdout),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), posts, proc.stdout, summary)
             )
 
 

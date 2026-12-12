@@ -168,6 +168,15 @@ TITLE_SEPARATOR = ": "
 DEFAULT_TITLE_SUFFIX = "keepalive"
 LEGACY_STOP_TOKENS = ("LOOP-STOP", "DONE")
 
+# Disposable environment/API probes must never become managed agents. Custom
+# prefixes can be added with OPENHANDS_SKIP_TITLE_PREFIXES (comma-separated).
+DEFAULT_SKIP_TITLE_PREFIXES = (
+    "zz env probe",
+    "zz environment probe",
+    "zz env test",
+    "zz probe",
+)
+
 
 def repository_short_name(repository: str) -> str:
     """"org/repo" -> "repo"."""
@@ -436,6 +445,44 @@ def resolve_skip_repositories():
     }
 
 
+def resolve_skip_title_prefixes():
+    """Return built-in probe prefixes plus optional configured title prefixes."""
+    values = list(DEFAULT_SKIP_TITLE_PREFIXES)
+    values.extend(os.getenv("OPENHANDS_SKIP_TITLE_PREFIXES", "").split(","))
+    result = []
+    seen = set()
+    for value in values:
+        prefix = re.sub(
+            r"^[^\w]+", "", (value or "").strip(), flags=re.UNICODE
+        ).casefold()
+        if prefix and prefix not in seen:
+            seen.add(prefix)
+            result.append(prefix)
+    return tuple(result)
+
+
+def is_ignored_probe_conversation(item, prefixes=None):
+    """Identify named disposable environment probes without matching ordinary work."""
+    if not isinstance(item, dict):
+        return False
+    title = item.get("title")
+    if not isinstance(title, str):
+        return False
+    normalized_title = re.sub(
+        r"^[^\w]+", "", title.strip(), flags=re.UNICODE
+    ).casefold()
+    if prefixes is None:
+        prefixes = resolve_skip_title_prefixes()
+    for prefix in prefixes:
+        prefix = (prefix or "").strip().casefold()
+        if not prefix or not normalized_title.startswith(prefix):
+            continue
+        remainder = normalized_title[len(prefix):]
+        if not remainder or remainder[0].isspace() or remainder[0] in ":-—(":
+            return True
+    return False
+
+
 def parse_updated_at(value: str) -> float:
     if not value:
         return 0.0
@@ -534,7 +581,8 @@ def _repository_from_conversation(conversation):
 
 
 def group_conversations_by_repository(
-    items, skip_ids=None, skip_repositories=None, excluded_repositories=None
+    items, skip_ids=None, skip_repositories=None, excluded_repositories=None,
+    skip_title_prefixes=None, excluded_probe_ids=None,
 ):
     groups = {}
     skip_ids = skip_ids or set()
@@ -553,6 +601,11 @@ def group_conversations_by_repository(
         repository = _repository_from_conversation(item)
         normalized_repository = normalize_repository_name(repository)
         if not cid or not repository:
+            continue
+        if is_ignored_probe_conversation(item, skip_title_prefixes):
+            if excluded_probe_ids is not None:
+                excluded_probe_ids.add(cid)
+            print("  probe/test conversation excluded by title prefix")
             continue
         if normalized_repository in skip_repositories:
             excluded_repositories.add(normalized_repository)
@@ -1358,6 +1411,8 @@ def collect_conversation_groups(
     skip_ids,
     skip_repositories=None,
     excluded_repositories=None,
+    skip_title_prefixes=None,
+    excluded_probe_ids=None,
 ):
     items = (
         discover_conversations(
@@ -1399,6 +1454,8 @@ def collect_conversation_groups(
         skip_ids=skip_ids,
         skip_repositories=skip_repositories,
         excluded_repositories=excluded_repositories,
+        skip_title_prefixes=skip_title_prefixes,
+        excluded_probe_ids=excluded_probe_ids,
     )
 
 
@@ -1517,7 +1574,9 @@ def main():
     seed_ids = resolve_conversation_ids(args)
     skip_ids = resolve_skip_ids()
     skip_repositories = resolve_skip_repositories()
+    skip_title_prefixes = resolve_skip_title_prefixes()
     excluded_repositories = set()
+    excluded_probe_ids = set()
 
     # Aikabudjetti vain --once-ajoon: pit\u00e4\u00e4 huolen ett\u00e4 yhteenveto ehtii
     # synty\u00e4 ennen jobin timeoutia.
@@ -1532,14 +1591,17 @@ def main():
         skip_ids=skip_ids,
         skip_repositories=skip_repositories,
         excluded_repositories=excluded_repositories,
+        skip_title_prefixes=skip_title_prefixes,
+        excluded_probe_ids=excluded_probe_ids,
     )
     latest = select_latest_per_repository(groups)
 
     if not latest:
-        if excluded_repositories:
+        if excluded_repositories or excluded_probe_ids:
             print(
-                "No keepalive conversations remain after repository exclusions "
-                f"({len(excluded_repositories)} excluded repositories)."
+                "No keepalive conversations remain after exclusions "
+                f"({len(excluded_repositories)} repositories, "
+                f"{len(excluded_probe_ids)} probe sessions)."
             )
             if args.once:
                 write_step_summary([])
