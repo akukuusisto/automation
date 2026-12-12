@@ -54,6 +54,7 @@ PAUSED_STUCK = "stuck001-1111-2222-3333-444444444444"
 FAILING_NUDGE = "nudge001-1111-2222-3333-444444444444"
 TRANSIENT_NUDGE = "nudge002-1111-2222-3333-444444444444"
 TRANSIENT_RESUMED_NUDGE = "nudge003-1111-2222-3333-444444444444"
+TRANSIENT_RESUME = "resume01-1111-2222-3333-444444444444"
 
 # Sandboxit, joiden resume jää tarkoituksella STARTING-tilaan. Tämä mallintaa
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
@@ -65,6 +66,9 @@ FAILING_NUDGE_IDS = set()
 # Conversationit, joiden send-message epäonnistuu tilapäisesti. Seuraava
 # kierros voi yrittää uudelleen; tämä ei ole conversationin menetys.
 TRANSIENT_NUDGE_IDS = set()
+# Sandboxit, joiden resume epäonnistuu tilapäisesti. Seuraava kierros voi
+# yrittää uudelleen; tämä ei ole pysyvä resume-virhe.
+FAILING_RESUME_SANDBOXES = set()
 
 CONVERSATIONS = {
     # newest conversation lost its sandbox -> an older live one must be canonical
@@ -136,6 +140,9 @@ class _FakeOpenHands(BaseHTTPRequestHandler):
         # resume on vastaanotettu, joten pollaus näkee STARTING -> RUNNING.
         if self.path.endswith("/resume"):
             sandbox_id = self.path.split("/api/v1/sandboxes/")[1].split("/")[0]
+            if sandbox_id in FAILING_RESUME_SANDBOXES:
+                self._send({"detail": "resume busy"}, 503)
+                return
             next_status = "STARTING" if sandbox_id in STUCK_SANDBOXES else "RUNNING"
             for item in CONVERSATIONS.values():
                 if item.get("sandbox_id") == sandbox_id:
@@ -494,6 +501,52 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         for name, ok in (
             ("exit code 0 for a resumed transient nudge", proc.returncode == 0),
             ("the outcome keeps the resumed prefix", "resumed->nudge-retry" in proc.stdout),
+            ("no replacement conversation is started", not start_posts),
+            ("the summary lists it as in progress", "In progress (1)" in summary),
+            ("the summary does not call it a risk", "At risk (0)" in summary),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), _posted_paths, proc.stdout, summary)
+            )
+
+    def test_transient_resume_failure_is_in_progress_and_does_not_fail_the_run(self):
+        """Tilapäinen resume-virhe ei ole pysyvä eikä kaada ajoa."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        sandbox = "sandbox-" + TRANSIENT_RESUME[:8]
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[TRANSIENT_RESUME] = conversation(
+                TRANSIENT_RESUME,
+                "org/resume",
+                "2026-10-02T10:00:00Z",
+                "PAUSED",
+                None,
+                OLD,
+            )
+            FAILING_RESUME_SANDBOXES.add(sandbox)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                proc, summary = self._run_once(
+                    tmp_dir,
+                    dry_run=False,
+                    extra_env={"OPENHANDS_FAIL_ON_RISK": "1"},
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            FAILING_RESUME_SANDBOXES.discard(sandbox)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("exit code 0 for a transient resume", proc.returncode == 0),
+            ("the outcome is resume-retry", "resume-retry" in proc.stdout),
             ("no replacement conversation is started", not start_posts),
             ("the summary lists it as in progress", "In progress (1)" in summary),
             ("the summary does not call it a risk", "At risk (0)" in summary),

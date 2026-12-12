@@ -61,9 +61,9 @@ TERMINAL_OUTCOMES = (
 NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # Nämä ovat odotettuja välitiloja, jotka seuraava kierros ratkaisee. Ne
 # näytetään yhteenvedossa, mutta eivät kaada ajoa: resume-pyyntö on lähtenyt ja
-# sandbox on vielä STARTING, tai nudge epäonnistui tilapäisesti ja yritetään
-# uudelleen seuraavalla kierroksella.
-IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry"}
+# sandbox on vielä STARTING, tai resume/nudge epäonnistui tilapäisesti ja
+# yritetään uudelleen seuraavalla kierroksella.
+IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry", "resume-retry"}
 AT_RISK_OUTCOMES = {
     "stalled",
     "nudge-failed",
@@ -91,6 +91,13 @@ GONE_STATUSES = (404, 410)
 NUDGE_SENT = "sent"
 NUDGE_TRANSIENT = "transient"
 NUDGE_PERMANENT = "permanent"
+
+# try_resume käyttää samaa kolmijakoa. 409 tarkoittaa että sandbox on jo
+# käynnistymässä; verkkovirhe tai 5xx on tilapäinen ja seuraava kierros yrittää
+# uudelleen.
+RESUME_OK = "ok"
+RESUME_TRANSIENT = "transient"
+RESUME_PERMANENT = "permanent"
 
 # --- Julkisen repon suojaus -------------------------------------------------
 # Actions-logit ja step summaryt ovat julkisessa repossa julkisia, joten
@@ -755,19 +762,28 @@ def latest_activity_ts(base_url, headers, conversation_id, updated_ts: float):
 
 
 def try_resume(base_url, headers, sandbox_id, dry_run):
+    """Resume a paused sandbox.
+
+    Returns RESUME_OK, RESUME_TRANSIENT, or RESUME_PERMANENT. A transient
+    failure is retried by the next keepalive pass; it is not a lost sandbox.
+    """
     if not sandbox_id:
         print("  resume: sandbox_id puuttuu")
-        return False
+        return RESUME_PERMANENT
     if dry_run:
-        print("  DRY-RUN: resumea ei l\u00e4hetetty")
-        return True
+        print("  DRY-RUN: resumea ei lähetetty")
+        return RESUME_OK
     try:
         r = requests.post(f"{base_url}/api/v1/sandboxes/{sandbox_id}/resume", headers=headers, timeout=30)
         print(f"  resume -> HTTP {r.status_code}")
-        return r.status_code < 300
+        if r.status_code < 300:
+            return RESUME_OK
+        if r.status_code == 409 or r.status_code in TRANSIENT_STATUSES:
+            return RESUME_TRANSIENT
+        return RESUME_PERMANENT
     except Exception as exc:
-        print(f"  resume ep\u00e4onnistui: {safe_error_label(exc)}")
-        return False
+        print(f"  resume epäonnistui: {safe_error_label(exc)}")
+        return RESUME_TRANSIENT
 
 
 
@@ -1136,7 +1152,13 @@ def check_conversation(base_url, headers, conv_id, args, state):
                 print("  Sandbox PAUSED -> resume...")
                 resumed = try_resume(base_url, headers, sandbox_id, dry_run)
                 state["last_resume"][conv_id] = now
-                if not resumed:
+                if resumed == RESUME_TRANSIENT:
+                    print(
+                        "  Resume epäonnistui tilapäisesti -> "
+                        "yritetään seuraavalla keepalive-kierroksella"
+                    )
+                    return "resume-retry"
+                if resumed != RESUME_OK:
                     print(
                         "  Resume ei onnistunut -> "
                         "odotetaan seuraavaa keepalive-kierrosta"
@@ -1295,7 +1317,7 @@ def recover_repository_after_loss(
             # Without this wait OpenHands can return 409 while the sandbox is
             # still starting, causing a false recovery failure.
             sandbox_id = candidate.get("sandbox_id") or ""
-            if not try_resume(base_url, headers, sandbox_id, args.dry_run):
+            if try_resume(base_url, headers, sandbox_id, args.dry_run) != RESUME_OK:
                 continue
             if not args.dry_run and not wait_for_resumed_sandbox(
                 base_url,
