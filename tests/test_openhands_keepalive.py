@@ -516,7 +516,7 @@ class NudgeRecoveryTests(unittest.TestCase):
         original_check = MODULE.check_conversation
         try:
             calls = []
-            MODULE.try_resume = lambda *args: calls.append("resume") or True
+            MODULE.try_resume = lambda *args: calls.append("resume") or MODULE.RESUME_OK
             MODULE.wait_for_resumed_sandbox = (
                 lambda *args, **kwargs: calls.append("wait") or True
             )
@@ -715,7 +715,7 @@ class NudgeHygieneTests(unittest.TestCase):
             calls = []
             MODULE.send_nudge = lambda *a: calls.append(a) or MODULE.NUDGE_SENT
             MODULE.fetch_recent_events = lambda *a, **k: events
-            MODULE.try_resume = lambda *a: resume
+            MODULE.try_resume = lambda *a: MODULE.RESUME_OK if resume else MODULE.RESUME_PERMANENT
             # Oikea odotus kest\u00e4\u00e4 resume_wait_seconds; sen semantiikka on
             # katettu ResumeRecoveryTests-luokassa. T\u00e4ss\u00e4 riitt\u00e4\u00e4 ett\u00e4
             # resume ei vaadi nudgea samalla kierroksella.
@@ -827,6 +827,36 @@ class NudgeHygieneTests(unittest.TestCase):
         )
         self.assertEqual(outcome, "resume-failed")
         self.assertEqual(calls, [])
+
+    def test_transient_resume_failure_is_in_progress(self):
+        conversation = self._conversation(
+            sandbox_status="PAUSED", execution_status=None
+        )
+        with patch.object(MODULE, "get_conversation", return_value=conversation):
+            with patch.object(
+                MODULE,
+                "latest_activity_ts",
+                return_value=MODULE.time.time() - 3600,
+            ):
+                with patch.object(
+                    MODULE, "try_resume", return_value=MODULE.RESUME_TRANSIENT
+                ):
+                    outcome = MODULE.check_conversation(
+                        "https://app.all-hands.dev",
+                        {},
+                        "conversation-1",
+                        keepalive_args(),
+                        {
+                            "nudges": {},
+                            "last_resume": {},
+                            "new_conversations": set(),
+                        },
+                    )
+        self.assertEqual(outcome, "resume-retry")
+        self.assertTrue(
+            MODULE.outcome_matches(outcome, MODULE.IN_PROGRESS_OUTCOMES)
+        )
+        self.assertFalse(MODULE.outcome_matches(outcome, MODULE.AT_RISK_OUTCOMES))
 
     def test_old_starting_sandbox_is_a_recovery_outcome(self):
         conversation = self._conversation(
@@ -1225,6 +1255,53 @@ class SendNudgeFallbackTests(unittest.TestCase):
         self.assertEqual(result, MODULE.NUDGE_TRANSIENT)
 
 
+class _ResumeRequests:
+    def __init__(self, status_code):
+        self.status_code = status_code
+
+    def post(self, *args, **kwargs):
+        return _StubResponse(self.status_code)
+
+
+class TryResumeTests(unittest.TestCase):
+    def _resume(self, status_code):
+        original = MODULE.requests
+        try:
+            MODULE.requests = _ResumeRequests(status_code)
+            return MODULE.try_resume(
+                "https://app.all-hands.dev", {}, "sandbox-1", False
+            )
+        finally:
+            MODULE.requests = original
+
+    def test_success_is_ok(self):
+        self.assertEqual(self._resume(200), MODULE.RESUME_OK)
+
+    def test_conflict_is_transient(self):
+        self.assertEqual(self._resume(409), MODULE.RESUME_TRANSIENT)
+
+    def test_retryable_server_error_is_transient(self):
+        self.assertEqual(self._resume(503), MODULE.RESUME_TRANSIENT)
+
+    def test_client_error_is_permanent(self):
+        self.assertEqual(self._resume(400), MODULE.RESUME_PERMANENT)
+
+    def test_network_error_is_transient(self):
+        class TimeoutRequests:
+            def post(self, *args, **kwargs):
+                raise RuntimeError("ReadTimeout")
+
+        original = MODULE.requests
+        try:
+            MODULE.requests = TimeoutRequests()
+            result = MODULE.try_resume(
+                "https://app.all-hands.dev", {}, "sandbox-1", False
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(result, MODULE.RESUME_TRANSIENT)
+
+
 class ArchivedConversationTests(unittest.TestCase):
     """Arkistoitu conversation (HTTP 410/404) on menetetty, ei tilap\u00e4inen virhe.
 
@@ -1561,7 +1638,7 @@ class ResumeRecoveryTests(unittest.TestCase):
             MODULE.latest_activity_ts = (
                 lambda *a: MODULE.time.time() - activity_offset
             )
-            MODULE.try_resume = lambda *a: resume
+            MODULE.try_resume = lambda *a: MODULE.RESUME_OK if resume else MODULE.RESUME_PERMANENT
             calls = []
             MODULE.send_nudge = lambda *a: calls.append(a) or MODULE.NUDGE_SENT
             MODULE.time.sleep = lambda *a: None
@@ -1643,7 +1720,7 @@ class ResumeRecoveryTests(unittest.TestCase):
 
             MODULE.get_conversation = fake_get
             MODULE.latest_activity_ts = lambda *a: MODULE.time.time() - 3600
-            MODULE.try_resume = lambda *a: True
+            MODULE.try_resume = lambda *a: MODULE.RESUME_OK
             nudged_when = []
             MODULE.send_nudge = lambda *a: nudged_when.append(list(seen)) or MODULE.NUDGE_SENT
             MODULE.time.sleep = lambda *a: None
