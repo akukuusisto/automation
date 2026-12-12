@@ -2,6 +2,12 @@
 
 This workflow keeps exactly **one canonical conversation per repository** alive.
 
+Disposable environment-probe sessions (titles beginning with `zz env probe`,
+`zz environment probe`, `zz env test`, or `zz probe`) are excluded from agent
+selection. They are neither nudged nor stopped, so a probe cannot become a
+managed agent or consume a repository's nudge budget. Add more prefixes with the
+optional `OPENHANDS_SKIP_TITLE_PREFIXES` Actions variable (comma-separated).
+
 > Tämä repositorio on julkinen, joten Actions-logit ja step summaryt ovat julkisia.
 > Tässä dokumentissa ei ole conversation-UUID:ita, salaisuuksia eikä yksityisten
 > repositorioiden nimiä. Skripti peittää ne myös lokituksesta oletuksena.
@@ -9,8 +15,9 @@ This workflow keeps exactly **one canonical conversation per repository** alive.
 ## Selection rules
 
 1. Discover available conversations (or use seed IDs from secrets).
-2. Exclude every repository listed in the optional `OPENHANDS_SKIP_REPOSITORIES`
-   secret (case-insensitive, comma-separated), including all its conversations.
+2. Exclude disposable probe conversations by title prefix, and every repository
+   listed in the optional `OPENHANDS_SKIP_REPOSITORIES` secret
+   (case-insensitive, comma-separated), including all its conversations.
    Excluded repositories are not nudged, recovered, or replaced.
 3. Group by normalized, case-insensitive `selected_repository`. Casing variants
    are the same repository and must not produce two canonical conversations.
