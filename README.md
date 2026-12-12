@@ -53,6 +53,9 @@ ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
 - One canonical conversation per repository. A newer conversation with a usable
   sandbox replaces an older one; a broken newest conversation does not mask an
   older working one.
+- Disposable environment and API probes are excluded by title prefix, so a probe
+  cannot become the canonical agent or consume a repository's nudge budget. Add
+  prefixes with `OPENHANDS_SKIP_TITLE_PREFIXES`.
 - `loop` mode never stops. When an agent runs out of work, the nudge ladder asks
   it to continue current work, take the next roadmap/issue item, or start a new
   improvement. A research/recommendation PR is left for human review and is not
