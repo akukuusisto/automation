@@ -1574,5 +1574,26 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertTrue(ready)
 
 
+class OutcomeClassificationTests(unittest.TestCase):
+    def test_expected_transient_states_are_in_progress_not_risk(self):
+        for outcome in ("starting", "resuming"):
+            with self.subTest(outcome=outcome):
+                self.assertIn(outcome, MODULE.IN_PROGRESS_OUTCOMES)
+                self.assertNotIn(outcome, MODULE.AT_RISK_OUTCOMES)
+
+    def test_real_failures_remain_risks(self):
+        for outcome in (
+            "resume-failed",
+            "nudge-failed",
+            "stalled",
+            "starting-stuck",
+            "not-running",
+            "budget-exhausted",
+        ):
+            with self.subTest(outcome=outcome):
+                self.assertIn(outcome, MODULE.AT_RISK_OUTCOMES)
+                self.assertNotIn(outcome, MODULE.IN_PROGRESS_OUTCOMES)
+
+
 if __name__ == "__main__":
     unittest.main()
