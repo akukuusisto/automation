@@ -1270,7 +1270,7 @@ class ArchivedConversationTests(unittest.TestCase):
     def test_deleted_conversation_is_reported_as_gone(self):
         self._send_with(404)
 
-    def test_a_starting_sandbox_is_still_a_transient_failure(self):
+    def test_a_starting_sandbox_falls_back_to_runtime(self):
         # 409 ei ole menetetty conversation: nudgea yritet\u00e4\u00e4n runtime-API:n kautta.
         original = MODULE.requests
         fake = _NudgeRequests(409)
