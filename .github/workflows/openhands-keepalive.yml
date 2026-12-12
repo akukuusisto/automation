@@ -96,7 +96,7 @@ jobs:
           persist-credentials: false
       - name: Restore retry state
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .keepalive-state.json
           key: keepalive-state-${{ github.run_id }}
@@ -150,7 +150,7 @@ jobs:
       - name: Save retry state
         if: always() && hashFiles('.keepalive-state.json') != ''
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .keepalive-state.json
           key: keepalive-state-${{ github.run_id }}
