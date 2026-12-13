@@ -56,6 +56,7 @@ RECOVERY_OUTCOMES = (
     "not-found",
     "stalled",
     "starting-stuck",
+    "resuming-stuck",
     "not-running",
 )
 TERMINAL_OUTCOMES = (
@@ -72,7 +73,7 @@ NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # sandbox on vielä STARTING, tai resume/nudge epäonnistui tilapäisesti ja
 # yritetään uudelleen seuraavalla kierroksella.
 IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry", "resume-retry"}
-RETRY_OUTCOMES = {"nudge-retry", "resume-retry"}
+RETRY_OUTCOMES = {"nudge-retry", "resume-retry", "resuming"}
 # Vain nämä lopputilat tarkoittavat että ketju ("stalled->...") todella palasi
 # terveeksi. In progress- ja needs human -ketjut eivät ole "Recovered".
 RECOVERED_OUTCOMES = {"nudged", "dry-nudge", "done", "running", "sandbox-replaced"}
@@ -92,6 +93,7 @@ AT_RISK_OUTCOMES = {
     "resume-failed",
     "replacement-start-skipped",
     "starting-stuck",
+    "resuming-stuck",
     "not-running",
     "state-error",
     "discovery-incomplete",
