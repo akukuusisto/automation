@@ -971,7 +971,13 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
             return False
         except requests.RequestException as exc:
             print(f"  resume wait -haku ep\u00e4onnistui: {safe_error_label(exc)}")
-            return False
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status is not None and status != 409 and status not in TRANSIENT_STATUSES:
+                return False
+            if time.time() >= deadline:
+                return False
+            time.sleep(min(interval, max(1, deadline - time.time())))
+            continue
 
         sandbox_status = conversation.get("sandbox_status")
         print(f"  resume poll {attempt}: sandbox={sandbox_status}")
