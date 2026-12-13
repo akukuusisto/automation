@@ -165,9 +165,10 @@ jobs:
         if: always() && steps.save_retry_state.outcome == 'failure'
         run: echo "::warning::Retry state cache save failed; the next run may reset retry streaks."
       - name: Upload keepalive report
-        if: always() && hashFiles('keepalive-report.json') != ''
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: keepalive-report-${{ github.run_id }}
           path: keepalive-report.json
           retention-days: 14
+          if-no-files-found: error
