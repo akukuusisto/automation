@@ -37,8 +37,10 @@ optional `OPENHANDS_SKIP_TITLE_PREFIXES` Actions variable (comma-separated).
    retried on the next pass; a permanent failure is `nudge-failed` and remains
    at risk. Neither replaces a live conversation. If the run budget expires
    during recovery, recovery stops and reports `budget-exhausted` instead of
-   creating a replacement it cannot track. The same outcome is reported if the
-   budget expires while waiting for a replacement start-task to become ready.
+   creating a replacement it cannot track. Recovery re-checks the budget before
+   each older candidate, so an exhausted run does not keep sending resumes. The
+   same outcome is reported if the budget expires while waiting for a replacement
+   start-task to become ready.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 
@@ -209,6 +211,8 @@ ready. Therefore:
 - a malformed JSON response from a replacement start request or its polling is
   reported as a failed replacement instead of crashing the run before the step
   summary is written.
+- start-task polling matches the requested task ID. An unrelated task in the
+  response cannot make the replacement look ready or failed.
 
 ## Message delivery
 

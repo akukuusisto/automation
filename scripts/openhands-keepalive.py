@@ -1180,7 +1180,17 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             )
             r.raise_for_status()
             tasks = r.json()
-            item = tasks[0] if isinstance(tasks, list) and tasks else tasks
+            if isinstance(tasks, list):
+                item = next(
+                    (
+                        task
+                        for task in tasks
+                        if isinstance(task, dict) and task.get("id") == task_id
+                    ),
+                    tasks[0] if tasks else None,
+                )
+            else:
+                item = tasks
             if not isinstance(item, dict):
                 continue
             status = item.get("status")
@@ -1501,6 +1511,9 @@ def recover_repository_after_loss(
         print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
         return "", "budget-exhausted"
     for candidate in candidates[1:]:
+        if budget_exhausted():
+            print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
+            return "", "budget-exhausted"
         cid = (candidate.get("id") or "").strip()
         if not cid or candidate.get("sandbox_status") == "MISSING":
             continue
