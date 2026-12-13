@@ -964,7 +964,7 @@ class NudgeHygieneTests(unittest.TestCase):
             MODULE.wait_for_resumed_sandbox = lambda *a, **k: MODULE.WAIT_RUNNING
             state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
             if last_resume_offset is not None:
-                state["last_resume"]["conversation-1"] = (
+                state["last_resume"][MODULE.retry_state_key("conversation-1")] = (
                     MODULE.time.time() - last_resume_offset
                 )
             outcome = MODULE.check_conversation(
@@ -2384,12 +2384,65 @@ class RetryStreakTests(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = str(pathlib.Path(tmp_dir) / "state.json")
-            MODULE.save_retry_streaks(path, streaks)
-            self.assertEqual(MODULE.load_retry_streaks(path), streaks)
+            MODULE.save_state(path, streaks, {})
+            self.assertEqual(MODULE.load_state(path), (streaks, {}))
+
+    def test_state_round_trip_keeps_resume_times(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "resume-retry", "count": 2}}
+        resume_times = {key: 1234.5}
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = str(pathlib.Path(tmp_dir) / "state.json")
+            MODULE.save_state(path, streaks, resume_times)
+            self.assertEqual(MODULE.load_state(path), (streaks, resume_times))
+
+    def test_version_one_state_loads_streaks_without_resume_times(self):
+        key = MODULE.retry_state_key("conv")
+        payload = {
+            "version": 1,
+            "retry_streaks": {key: {"outcome": "nudge-retry", "count": 3}},
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            self.assertEqual(
+                MODULE.load_state(str(path)),
+                ({key: {"outcome": "nudge-retry", "count": 3}}, {}),
+            )
+
+    def test_resume_times_are_pruned_for_unchecked_conversations(self):
+        old_key = MODULE.retry_state_key("old")
+        current_key = MODULE.retry_state_key("current")
+        resume_times = {old_key: 1.0, current_key: 2.0}
+        MODULE.prune_resume_times(
+            resume_times, [("org/repo", "current", "resumed")]
+        )
+        self.assertEqual(resume_times, {current_key: 2.0})
+
+    def test_budget_and_incomplete_runs_keep_resume_times(self):
+        key = MODULE.retry_state_key("conv")
+        for complete, results in (
+            (True, [("org/skipped", "", "budget-exhausted")]),
+            (False, [("org/checked", "other", "running")]),
+            (True, []),
+        ):
+            with self.subTest(complete=complete, results=results):
+                resume_times = {key: 1.0}
+                MODULE.prune_resume_times(resume_times, results, complete)
+                self.assertEqual(resume_times, {key: 1.0})
+
+    def test_state_file_does_not_contain_raw_resume_id(self):
+        conversation_id = "3f0e2f0e-raw-conversation-id"
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            MODULE.save_state(
+                str(path), {}, {MODULE.retry_state_key(conversation_id): 1.0}
+            )
+            self.assertNotIn(conversation_id, path.read_text(encoding="utf-8"))
 
     def test_unknown_state_version_is_ignored(self):
         payload = {
-            "version": 2,
+            "version": 99,
             "retry_streaks": {
                 MODULE.retry_state_key("conv"): {
                     "outcome": "nudge-retry",
@@ -2400,7 +2453,7 @@ class RetryStreakTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = pathlib.Path(tmp_dir) / "state.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            self.assertEqual(MODULE.load_retry_streaks(str(path)), {})
+            self.assertEqual(MODULE.load_state(str(path))[0], {})
 
     def test_state_file_does_not_contain_raw_conversation_id(self):
         conversation_id = "3f0e2f0e-raw-conversation-id"
@@ -2408,17 +2461,17 @@ class RetryStreakTests(unittest.TestCase):
         MODULE.update_retry_streak(streaks, conversation_id, "nudge-retry")
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = pathlib.Path(tmp_dir) / "state.json"
-            MODULE.save_retry_streaks(str(path), streaks)
+            MODULE.save_state(str(path), streaks, {})
             self.assertNotIn(conversation_id, path.read_text(encoding="utf-8"))
 
     def test_missing_or_corrupt_state_file_is_ignored(self):
-        self.assertEqual(MODULE.load_retry_streaks(""), {})
+        self.assertEqual(MODULE.load_state("")[0], {})
         with tempfile.TemporaryDirectory() as tmp_dir:
             missing = str(pathlib.Path(tmp_dir) / "missing.json")
-            self.assertEqual(MODULE.load_retry_streaks(missing), {})
+            self.assertEqual(MODULE.load_state(missing)[0], {})
             corrupt = pathlib.Path(tmp_dir) / "corrupt.json"
             corrupt.write_text("{not json", encoding="utf-8")
-            self.assertEqual(MODULE.load_retry_streaks(str(corrupt)), {})
+            self.assertEqual(MODULE.load_state(str(corrupt))[0], {})
 
 
 class OutcomeClassificationTests(unittest.TestCase):

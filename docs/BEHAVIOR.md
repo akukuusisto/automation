@@ -62,12 +62,14 @@ conversation: the sandbox may still be healthy, and a transient API error must
 not create a duplicate agent.
 
 A resume request is classified the same way. A timeout, `409`, or retryable
-`5xx` becomes `resume-retry` and is retried on the next pass; a permanent error
-becomes `resume-failed` and remains at risk.
+`5xx` becomes `resume-retry` and is retried on the next pass after the resume
+cooldown; a permanent error becomes `resume-failed` and remains at risk.
 
-The retry count is persisted in `.keepalive-state.json` under hashed conversation
-keys and restored/saved with the Actions cache, so a retry that never clears
-cannot stay green forever. After `OPENHANDS_RETRY_ALERT_AFTER` consecutive runs
+The retry count and the last resume timestamp are persisted in
+`.keepalive-state.json` under hashed conversation keys and restored/saved with
+the Actions cache, so a retry that never clears cannot stay green forever and a
+second run inside the resume cooldown does not resume the same sandbox again.
+After `OPENHANDS_RETRY_ALERT_AFTER` consecutive runs
 (default 4) the outcome becomes `nudge-retry-stuck` or `resume-retry-stuck`,
 which is at risk and fails the run when `OPENHANDS_FAIL_ON_RISK=true`. A healthy
 outcome clears the counter, and a dry run never changes it. A run that exhausts
@@ -309,7 +311,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |
 | `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
 | `OPENHANDS_RETRY_ALERT_AFTER` | `4` | consecutive transient retries before the outcome becomes at risk |
-| `OPENHANDS_STATE_FILE` | — | path for retry state between runs; the workflow uses `.keepalive-state.json` |
+| `OPENHANDS_STATE_FILE` | — | path for retry and resume-cooldown state between runs; the workflow uses `.keepalive-state.json` |
 | `OPENHANDS_TITLE_SYNC` | `true` | keep conversation titles starting with the repository name |
 | `OPENHANDS_VERBOSE` | `false` | local only: disable redaction |
 | `OPENHANDS_AUTO_DISCOVER` | `false` | discover conversations instead of using seeds |
