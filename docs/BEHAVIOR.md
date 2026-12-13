@@ -210,7 +210,11 @@ ready. Therefore:
   does not make `OPENHANDS_FAIL_ON_RISK` fail the run. A resume that the API
   refuses is `resume-failed`, which is a real risk. If the run budget expires
   while waiting, the outcome is `budget-exhausted`, not `resuming`, so a
-  budget-skipped repository is not counted as still starting.
+  budget-skipped repository is not counted as still starting. If the wait ends
+  because the sandbox reports `MISSING` or the conversation disappears, the
+  outcome is `not-found` and normal loss recovery runs. If it reports `ERROR`
+  or the poll fails permanently (`401`, `403`, other `4xx`), the outcome is
+  `resume-failed` and remains at risk instead of looking like a slow start.
 - a malformed JSON response from a replacement start request or its polling is
   reported as a failed replacement instead of crashing the run before the step
   summary is written.
