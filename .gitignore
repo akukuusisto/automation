@@ -3,5 +3,5 @@ __pycache__/
 .freebuff/
 .keepalive-state.json
 .keepalive-state.json.tmp
-.keepalive-report.json
-.keepalive-report.json.tmp
+keepalive-report.json
+keepalive-report.json.tmp
