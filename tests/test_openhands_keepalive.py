@@ -748,6 +748,46 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.try_resume = original_resume
             MODULE.check_conversation = original_check
 
+    def test_fallback_replaces_when_every_candidate_needs_recovery(self):
+        original_resume = MODULE.try_resume
+        original_check = MODULE.check_conversation
+        original_recent = MODULE.has_recent_start_task
+        original_start = MODULE.start_conversation
+        try:
+            checked = []
+            MODULE.try_resume = lambda *args: self.fail(
+                "a running fallback must not be resumed"
+            )
+            MODULE.check_conversation = (
+                lambda *args: checked.append(args[2]) or "not-found"
+            )
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            MODULE.start_conversation = lambda *args, **kwargs: "new"
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "broken-older", "sandbox_status": "RUNNING"},
+                {"id": "also-broken", "sandbox_status": "RUNNING"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                candidates,
+                keepalive_args(),
+                state,
+            )
+
+            self.assertEqual((cid, outcome), ("new", "sandbox-replaced"))
+            self.assertEqual(checked, ["broken-older", "also-broken"])
+            self.assertEqual(state["new_conversations"], {"new"})
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.check_conversation = original_check
+            MODULE.has_recent_start_task = original_recent
+            MODULE.start_conversation = original_start
+
     def test_fallback_resume_respects_cooldown(self):
         original_resume = MODULE.try_resume
         original_recent = MODULE.has_recent_start_task
