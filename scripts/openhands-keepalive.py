@@ -354,6 +354,13 @@ DEFAULT_NUDGE_LOOP = (
     "arvokkaaseen tehtävään."
 )
 
+DEFAULT_NUDGE_STALLED = (
+    "Et ole vastannut edellisiin nudgeihin. Jatka nyt ilman uutta selityst\u00e4.\n\n"
+    "Tarkista git-tila ja avoimet PR:t, tee seuraava konkreettinen askel ja pushaa "
+    "muutos PR:n omaan haaraan. \u00c4l\u00e4 vastaa pelk\u00e4ll\u00e4 lopetusmerkill\u00e4."
+)
+
+
 DEFAULT_NUDGE_TASK = (
     "Jatka teht\u00e4v\u00e4\u00e4 siit\u00e4 mihin j\u00e4it.\n\n"
     "Tarkista ensin nykyinen tila ja jatka itse teht\u00e4v\u00e4n suorittamista "
@@ -381,6 +388,11 @@ def parse_args():
         mode = "loop"
     parser.add_argument("--nudge-mode", choices=("loop", "task"), default=mode)
     parser.add_argument("--nudge", default=None)
+    parser.add_argument(
+        "--stalled-nudge",
+        default=os.getenv("OPENHANDS_STALLED_NUDGE", "").strip() or None,
+        help="Nudge, kun agentti ei ole vastannut kahteen edelliseen nudgeen",
+    )
     parser.add_argument("--interval", type=int, default=int(os.getenv("OPENHANDS_POLL_INTERVAL", "120")))
     parser.add_argument("--idle-timeout", type=int, default=int(os.getenv("OPENHANDS_IDLE_TIMEOUT", "900")))
     parser.add_argument("--resume-cooldown", type=int, default=int(os.getenv("OPENHANDS_RESUME_COOLDOWN", "900")))
@@ -989,6 +1001,15 @@ def order_candidates(canonical, candidates):
 def nudge_threshold(args) -> int:
     """Nudge vasta kun idle ylitt\u00e4\u00e4 sek\u00e4 idle-timeoutin ett\u00e4 min-v\u00e4lin."""
     return max(args.idle_timeout, args.min_nudge_interval)
+
+
+def select_nudge_text(args, events):
+    """Use a shorter, more direct nudge after two unanswered user messages."""
+    if getattr(args, "nudge_mode", "loop") != "loop" or events is None:
+        return args.nudge
+    if count_trailing_user_messages(events) < 2:
+        return args.nudge
+    return getattr(args, "stalled_nudge", None) or DEFAULT_NUDGE_STALLED
 
 
 def _coerce_text(value):
@@ -1632,6 +1653,7 @@ def check_conversation(base_url, headers, conv_id, args, state):
                 idle_for = nudge_after
 
             if idle_for >= nudge_after:
+                nudge_text = args.nudge
                 if not args.no_done_check:
                     recent = fetch_recent_events(base_url, headers, conv_id)
                     if recent is not None and is_stop_message(recent, args.nudge_mode):
@@ -1642,8 +1664,9 @@ def check_conversation(base_url, headers, conv_id, args, state):
                             "conversation on jumissa, vaaditaan palautus."
                         )
                         return resume_prefix + "stalled"
+                    nudge_text = select_nudge_text(args, recent)
                 nudge_result = send_nudge(
-                    base_url, headers, conv_id, args.nudge, dry_run, conversation
+                    base_url, headers, conv_id, nudge_text, dry_run, conversation
                 )
                 if nudge_result == NUDGE_SENT:
                     state["nudges"][conv_id] = nudges + 1
@@ -1684,6 +1707,7 @@ def check_conversation(base_url, headers, conv_id, args, state):
             elif idle_for < nudge_after:
                 print(f"  Ei viel\u00e4 idle: {idle_for}s / {nudge_after}s")
                 return "idle-wait"
+            nudge_text = args.nudge
             if not args.no_done_check:
                 recent = fetch_recent_events(base_url, headers, conv_id)
                 if recent is not None and is_stop_message(recent, args.nudge_mode):
@@ -1700,9 +1724,10 @@ def check_conversation(base_url, headers, conv_id, args, state):
                         "conversation on jumissa, vaaditaan palautus."
                     )
                     return "stalled"
+                nudge_text = select_nudge_text(args, recent)
             print(f"  Pys\u00e4htynyt ({execution_status}), {idle_for}s idle -> nudge")
             nudge_result = send_nudge(
-                base_url, headers, conv_id, args.nudge, dry_run, conversation
+                base_url, headers, conv_id, nudge_text, dry_run, conversation
             )
             if nudge_result == NUDGE_SENT:
                 state["nudges"][conv_id] = nudges + 1
