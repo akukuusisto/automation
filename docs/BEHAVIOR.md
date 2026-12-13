@@ -35,7 +35,9 @@ optional `OPENHANDS_SKIP_TITLE_PREFIXES` Actions variable (comma-separated).
    recent start-task is active. A failed nudge is **not** loss: the sandbox may
    still be healthy. A transient nudge failure is reported as `nudge-retry` and
    retried on the next pass; a permanent failure is `nudge-failed` and remains
-   at risk. Neither replaces a live conversation.
+   at risk. Neither replaces a live conversation. If the run budget expires
+   during recovery, recovery stops and reports `budget-exhausted` instead of
+   creating a replacement it cannot track.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 
