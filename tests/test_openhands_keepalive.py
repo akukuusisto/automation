@@ -2001,6 +2001,30 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertFalse(ready)
         self.assertEqual(len(calls), 1)
 
+    def test_wait_stops_when_run_budget_is_exhausted(self):
+        original_get = MODULE.get_conversation
+        original_sleep = MODULE.time.sleep
+        calls = []
+        MODULE.set_budget_deadline(MODULE.time.monotonic() - 1)
+        try:
+            MODULE.get_conversation = (
+                lambda *a, **k: calls.append(1) or self._conversation("STARTING")
+            )
+            MODULE.time.sleep = lambda *a: self.fail("budget-exhausted wait slept")
+            ready = MODULE.wait_for_resumed_sandbox(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "sandbox-1",
+                timeout=90,
+            )
+        finally:
+            MODULE.get_conversation = original_get
+            MODULE.time.sleep = original_sleep
+            MODULE.set_budget_deadline(0.0)
+        self.assertFalse(ready)
+        self.assertEqual(calls, [])
+
 
 class RetryStreakTests(unittest.TestCase):
     def test_streak_increments_only_for_the_same_retry(self):
