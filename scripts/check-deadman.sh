@@ -12,6 +12,8 @@ max_age="${MAX_AGE_MINUTES:-45}"
 case "$max_age" in
   ''|0|*[!0-9]*)
     echo "::error::MAX_AGE_MINUTES must be a positive integer, got '${max_age}'."
+    write_summary "### OpenHands keepalive dead-man" "" \
+      "**At risk:** invalid MAX_AGE_MINUTES value '${max_age}'."
     exit 1
     ;;
 esac
@@ -28,21 +30,30 @@ if ! latest="$(gh run list \
   --json createdAt,startedAt,status,conclusion,url \
   --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then
   echo "::error::gh run list epäonnistui. Tarkista GitHub CLI -autentikointi ja Actions-oikeudet."
+  write_summary "### OpenHands keepalive dead-man" "" \
+    "**At risk:** gh run list failed." "- repo=${repo}; branch=${branch}"
   exit 1
 fi
 
 if [ -z "$latest" ]; then
   echo "::error::Yhtään workflow_dispatch keepalive-ajoa ei löytynyt."
+  write_summary "### OpenHands keepalive dead-man" "" \
+    "**At risk:** no workflow_dispatch run found." "- repo=${repo}; branch=${branch}"
   exit 1
 fi
 
 IFS='|' read -r run_at status conclusion run_url <<< "$latest"
 if [ -z "$run_at" ] || [ -z "$status" ] || [ -z "$run_url" ]; then
   echo "::error::gh run list palautti puutteellisen ajon tiedot."
+  write_summary "### OpenHands keepalive dead-man" "" \
+    "**At risk:** incomplete run record." "- repo=${repo}; branch=${branch}"
   exit 1
 fi
 if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
   echo "::error::gh run list palautti virheellisen aikaleiman: ${run_at}."
+  write_summary "### OpenHands keepalive dead-man" "" \
+    "**At risk:** invalid run timestamp '${run_at}'." \
+    "- repo=${repo}; branch=${branch}"
   exit 1
 fi
 now_epoch="$(date -u +%s)"
