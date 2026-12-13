@@ -1288,6 +1288,32 @@ class StepSummaryRedactionTests(unittest.TestCase):
         self.assertIn("Recovered (1)", summary)
         self.assertIn("stalled->sandbox-replaced", summary)
 
+    def test_in_progress_and_needs_human_chains_are_not_recovered(self):
+        import os
+        import tempfile
+
+        MODULE._REPO_LABELS.clear()
+        handle, path = tempfile.mkstemp(suffix=".md")
+        os.close(handle)
+        original = os.environ.get("GITHUB_STEP_SUMMARY")
+        os.environ["GITHUB_STEP_SUMMARY"] = path
+        try:
+            MODULE.write_step_summary([
+                ("org/one", "deadbeef", "resumed->nudge-retry"),
+                ("org/two", "cafebabe", "resumed->confirmation"),
+            ])
+        finally:
+            if original is None:
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            else:
+                os.environ["GITHUB_STEP_SUMMARY"] = original
+        with open(path, encoding="utf-8") as fh:
+            summary = fh.read()
+        os.unlink(path)
+        self.assertIn("Recovered (0)", summary)
+        self.assertIn("In progress (1)", summary)
+        self.assertIn("Needs human (1)", summary)
+
     def test_stalled_conversation_shows_up_at_risk(self):
         import os
         import tempfile
