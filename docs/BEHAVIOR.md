@@ -85,7 +85,9 @@ retried up to three times, honouring `Retry-After`; a permanent error or an
 exhausted run budget falls back to the partial listing immediately. An
 incomplete discovery listing is recorded as `discovery-incomplete`, which is
 at risk, so `OPENHANDS_FAIL_ON_RISK=true` cannot report a green run when some
-repositories were never checked.
+repositories were never checked. Conversation lookups also retry transient
+statuses and network errors up to three times before they become
+`http-error` or `net-error`.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and

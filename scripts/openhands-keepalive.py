@@ -685,20 +685,75 @@ def parse_updated_at(value: str) -> float:
         return 0.0
 
 
+GET_RETRY_ATTEMPTS = 3
+GET_RETRY_DELAY = 1.0
+
+
+def _get_retry_delay(headers=None):
+    return min(parse_retry_after(headers, default=GET_RETRY_DELAY), 30.0)
+
+
 def get_conversation(base_url, headers, conversation_id):
-    r = requests.get(
-        f"{base_url}/api/v1/app-conversations",
-        headers=headers,
-        params={"ids": conversation_id},
-        timeout=30,
-    )
-    if r.status_code == 404:
-        raise ConversationNotFound(conversation_id)
-    r.raise_for_status()
-    items = r.json()
-    if not items or not items[0]:
-        raise ConversationNotFound(conversation_id)
-    return items[0]
+    last_error = None
+    for attempt in range(1, GET_RETRY_ATTEMPTS + 1):
+        try:
+            response = requests.get(
+                f"{base_url}/api/v1/app-conversations",
+                headers=headers,
+                params={"ids": conversation_id},
+                timeout=30,
+            )
+            status = getattr(response, "status_code", 200)
+            if status == 404:
+                raise ConversationNotFound(conversation_id)
+            if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
+                delay = _get_retry_delay(getattr(response, "headers", None))
+                if budget_exhausted() or delay > budget_remaining():
+                    response.raise_for_status()
+                print(
+                    f"  conversation {label_conversation(conversation_id)}: "
+                    f"tilap\u00e4inen HTTP {status} -> uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            items = response.json()
+            if not items or not items[0]:
+                raise ConversationNotFound(conversation_id)
+            return items[0]
+        except ConversationNotFound:
+            raise
+        except RequestsHTTPError as exc:
+            last_error = exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
+                delay = _get_retry_delay(
+                    getattr(getattr(exc, "response", None), "headers", None)
+                )
+                if budget_exhausted() or delay > budget_remaining():
+                    raise
+                print(
+                    f"  conversation {label_conversation(conversation_id)}: "
+                    f"tilap\u00e4inen HTTP {status} -> uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            raise
+        except RequestsRequestException as exc:
+            last_error = exc
+            if attempt >= GET_RETRY_ATTEMPTS:
+                raise
+            if budget_exhausted() or GET_RETRY_DELAY > budget_remaining():
+                raise
+            print(
+                f"  conversation {label_conversation(conversation_id)}: "
+                f"verkkovirhe ({safe_error_label(exc)}) -> uusi yritys "
+                f"{GET_RETRY_DELAY:.1f}s kuluttua"
+            )
+            time.sleep(GET_RETRY_DELAY)
+    if last_error is not None:
+        raise last_error
+    raise RuntimeError("conversation retry exhausted")
 
 
 def conversation_created_ts(conversation: dict) -> float:
