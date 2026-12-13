@@ -104,10 +104,12 @@ conversation metadata update from resetting the idle clock when event history
 still records the last real activity.
 
 A nudge is sent only when idle reaches **`max(idle-timeout, min-nudge-interval)`**.
-With the defaults (900s / 1800s), the same conversation is nudged at most once
-per 30 minutes, even though the workflow runs roughly every 15 minutes. After a
-resume below the threshold, the next pass can still measure idle time from the
-older event timestamp and nudge when the original threshold is reached.
+The script default is 900s / 900s, and the workflow sets the same values so a
+stopped conversation gets a new instruction by the next roughly 15-minute pass.
+Raise `OPENHANDS_MIN_NUDGE_INTERVAL` to reduce nudge frequency without changing
+the idle threshold. After a resume below the threshold, the next pass can still
+measure idle time from the older event timestamp and nudge when the original
+threshold is reached.
 
 ### Open pull request maintenance
 
@@ -277,7 +279,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
 | `OPENHANDS_NUDGE_MODE` | `loop` | `loop` (never stops) or `task` (`DONE` stops) |
 | `OPENHANDS_IDLE_TIMEOUT` | `900` | idle seconds before a nudge is considered |
-| `OPENHANDS_MIN_NUDGE_INTERVAL` | `1800` | minimum seconds between nudges of the same conversation |
+| `OPENHANDS_MIN_NUDGE_INTERVAL` | `900` | minimum seconds between nudges of the same conversation |
 | `OPENHANDS_MAX_STALLED_NUDGES` | `4` | unanswered nudges before a conversation is treated as stalled |
 | `OPENHANDS_RESUME_COOLDOWN` | `900` | how often a `PAUSED` resume may be retried |
 | `OPENHANDS_RESUME_WAIT_SECONDS` | `90` | how long to wait for a resumed sandbox to reach `RUNNING` |
