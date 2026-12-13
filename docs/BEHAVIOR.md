@@ -265,7 +265,9 @@ ready. Therefore:
   This is an expected in-progress state, not a failure, and the next pass
   continues from it. It is listed under **In progress** in the step summary and
   does not make `OPENHANDS_FAIL_ON_RISK` fail the run. A resume that the API
-  refuses is `resume-failed`, which is a real risk. If the run budget expires
+  refuses is `resume-failed`, which is a real risk; a 404/410 means the sandbox
+  is gone, so the outcome is `sandbox-missing` and normal recovery runs. If the
+  run budget expires
   while waiting, the outcome is `budget-exhausted`, not `resuming`, so a
   budget-skipped repository is not counted as still starting. If the wait ends
   because the sandbox reports `MISSING` or the conversation disappears, the

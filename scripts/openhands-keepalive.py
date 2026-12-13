@@ -120,12 +120,13 @@ NUDGE_SENT = "sent"
 NUDGE_TRANSIENT = "transient"
 NUDGE_PERMANENT = "permanent"
 
-# try_resume käyttää samaa kolmijakoa. 409 tarkoittaa että sandbox on jo
+# try_resume käyttää samaa nelijakoa. 409 tarkoittaa että sandbox on jo
 # käynnistymässä; verkkovirhe tai 5xx on tilapäinen ja seuraava kierros yrittää
-# uudelleen.
+# uudelleen. 404/410 tarkoittaa että sandbox on kadonnut.
 RESUME_OK = "ok"
 RESUME_TRANSIENT = "transient"
 RESUME_PERMANENT = "permanent"
+RESUME_GONE = "gone"
 
 # wait_for_resumed_sandbox kertoo miksi odotus päättyi. Pelkkä False ei riitä:
 # timeout on odotettu välitila, mutta MISSING/ERROR/permanentti virhe ei ole.
@@ -1221,8 +1222,10 @@ def latest_activity_ts(base_url, headers, conversation_id, updated_ts: float):
 def try_resume(base_url, headers, sandbox_id, dry_run):
     """Resume a paused sandbox.
 
-    Returns RESUME_OK, RESUME_TRANSIENT, or RESUME_PERMANENT. A transient
-    failure is retried by the next keepalive pass; it is not a lost sandbox.
+    Returns RESUME_OK, RESUME_TRANSIENT, RESUME_PERMANENT, or RESUME_GONE.
+    A transient failure is retried by the next keepalive pass; it is not a lost
+    sandbox. RESUME_GONE means the sandbox no longer exists and recovery must
+    replace the conversation.
     """
     if not sandbox_id:
         print("  resume: sandbox_id puuttuu")
@@ -1235,6 +1238,8 @@ def try_resume(base_url, headers, sandbox_id, dry_run):
         print(f"  resume -> HTTP {r.status_code}")
         if r.status_code < 300:
             return RESUME_OK
+        if r.status_code in GONE_STATUSES:
+            return RESUME_GONE
         if r.status_code == 409 or r.status_code in TRANSIENT_STATUSES:
             return RESUME_TRANSIENT
         return RESUME_PERMANENT
@@ -1644,6 +1649,12 @@ def check_conversation(base_url, headers, conv_id, args, state):
                 print("  Sandbox PAUSED -> resume...")
                 resumed = try_resume(base_url, headers, sandbox_id, dry_run)
                 state["last_resume"][resume_key] = now
+                if resumed == RESUME_GONE:
+                    print(
+                        "  Resume: sandbox on kadonnut -> "
+                        "conversation palautetaan"
+                    )
+                    return "sandbox-missing"
                 if resumed == RESUME_TRANSIENT:
                     print(
                         "  Resume epäonnistui tilapäisesti -> "
@@ -1844,6 +1855,12 @@ def recover_repository_after_loss(
             resumed = try_resume(base_url, headers, sandbox_id, args.dry_run)
             state["last_resume"][resume_key] = time.time()
             state.setdefault("resume_keep", set()).add(resume_key)
+            if resumed == RESUME_GONE:
+                print(
+                    "  fallback: sandbox on kadonnut -> "
+                    "jatketaan seuraavaan ehdokkaaseen"
+                )
+                continue
             if resumed == RESUME_TRANSIENT:
                 print(
                     "  fallback: resume epäonnistui tilapäisesti -> "
