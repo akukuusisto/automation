@@ -30,6 +30,8 @@ import time
 
 try:
     import requests
+    from requests import HTTPError as RequestsHTTPError
+    from requests import RequestException as RequestsRequestException
 except ImportError:
     print("requests puuttuu. Asenna:\n  python -m pip install requests", file=sys.stderr)
     sys.exit(1)
@@ -698,6 +700,70 @@ def conversation_created_ts(conversation: dict) -> float:
     )
 
 
+DISCOVERY_RETRY_ATTEMPTS = 3
+DISCOVERY_RETRY_DELAY = 2.0
+
+
+def _discovery_retry_delay(headers=None):
+    return min(parse_retry_after(headers, default=DISCOVERY_RETRY_DELAY), 30.0)
+
+
+def _fetch_discovery_page(base_url, headers, params, page):
+    """Fetch one discovery page, retrying transient failures within the run budget."""
+    last_error = None
+    for attempt in range(1, DISCOVERY_RETRY_ATTEMPTS + 1):
+        try:
+            response = requests.get(
+                f"{base_url}/api/v1/app-conversations/search",
+                headers=headers,
+                params=params,
+                timeout=45,
+            )
+            status = getattr(response, "status_code", 200)
+            if status in TRANSIENT_STATUSES and attempt < DISCOVERY_RETRY_ATTEMPTS:
+                delay = _discovery_retry_delay(getattr(response, "headers", None))
+                if budget_exhausted() or delay > budget_remaining():
+                    return None, RuntimeError("run budget exhausted before retry")
+                print(
+                    f"  discover: sivu {page} tilap\u00e4inen HTTP {status} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            response.raise_for_status()
+            return response.json(), None
+        except RequestsHTTPError as exc:
+            last_error = exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in TRANSIENT_STATUSES and attempt < DISCOVERY_RETRY_ATTEMPTS:
+                delay = _discovery_retry_delay(
+                    getattr(getattr(exc, "response", None), "headers", None)
+                )
+                if budget_exhausted() or delay > budget_remaining():
+                    return None, exc
+                print(
+                    f"  discover: sivu {page} tilap\u00e4inen HTTP {status} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            return None, exc
+        except RequestsRequestException as exc:
+            last_error = exc
+            if attempt >= DISCOVERY_RETRY_ATTEMPTS:
+                return None, exc
+            if budget_exhausted() or DISCOVERY_RETRY_DELAY > budget_remaining():
+                return None, exc
+            print(
+                f"  discover: sivu {page} verkkovirhe ({safe_error_label(exc)}) -> "
+                f"uusi yritys {DISCOVERY_RETRY_DELAY:.1f}s kuluttua"
+            )
+            time.sleep(DISCOVERY_RETRY_DELAY)
+        except Exception as exc:
+            return None, exc
+    return None, last_error or RuntimeError("discovery retry exhausted")
+
+
 def discover_conversations(base_url, headers, limit=50, max_pages=100):
     """Return all available conversations, paginating through the V1 search API.
 
@@ -716,20 +782,12 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
         params = {"limit": limit}
         if page_id:
             params["page_id"] = page_id
-        try:
-            r = requests.get(
-                f"{base_url}/api/v1/app-conversations/search",
-                headers=headers,
-                params=params,
-                timeout=45,
-            )
-            r.raise_for_status()
-            payload = r.json()
-        except Exception as exc:
+        payload, error = _fetch_discovery_page(base_url, headers, params, page)
+        if error is not None:
             # Osittainen tulos on paljon parempi kuin tyhj\u00e4: yksi hidas tai
             # ep\u00e4onnistunut sivu ei saa pudottaa koko fleeti\u00e4.
             print(
-                f"  discover: sivu {page} ep\u00e4onnistui ({safe_error_label(exc)}) -> jatketaan "
+                f"  discover: sivu {page} ep\u00e4onnistui ({safe_error_label(error)}) -> jatketaan "
                 f"{len(all_items)} l\u00f6ydetyll\u00e4 conversationilla"
             )
             complete = False

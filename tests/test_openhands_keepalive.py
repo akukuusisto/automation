@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import requests
+
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "openhands-keepalive.py"
 SPEC = importlib.util.spec_from_file_location("openhands_keepalive", SCRIPT)
@@ -1565,6 +1567,54 @@ class _FailingPageRequests:
         return FakeResponse(self.first_page)
 
 
+class _TransientDiscoveryRequests:
+    """Fail with a transient status a few times, then return a page."""
+
+    def __init__(self, payload, failures=1, status=503, retry_after="0"):
+        self.payload = payload
+        self.failures = failures
+        self.status = status
+        self.retry_after = retry_after
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        if self.calls <= self.failures:
+            response = FakeResponse({})
+            response.status_code = self.status
+            response.headers = {"Retry-After": self.retry_after}
+            return response
+        return FakeResponse(self.payload)
+
+
+class _TransientNetworkRequests:
+    """Raise a connection error a few times, then return a page."""
+
+    def __init__(self, payload, failures=1):
+        self.payload = payload
+        self.failures = failures
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise requests.ConnectionError("blip")
+        return FakeResponse(self.payload)
+
+
+class _PermanentDiscoveryRequests:
+    """Return a permanent HTTP failure and count attempts."""
+
+    def __init__(self, status=401):
+        self.status = status
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        response = type("Response", (), {"status_code": self.status, "headers": {}})()
+        raise requests.HTTPError("permanent", response=response)
+
+
 class DiscoveryRobustnessTests(unittest.TestCase):
     def tearDown(self):
         MODULE.set_budget_deadline(0.0)
@@ -1598,6 +1648,79 @@ class DiscoveryRobustnessTests(unittest.TestCase):
             MODULE.requests = original
         self.assertEqual([item["id"] for item in items], ["one"])
         self.assertTrue(items.complete)
+
+    def test_transient_discovery_status_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientDiscoveryRequests({
+                "items": [{"id": "keep-1", "selected_repository": "org/one"}],
+            })
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual([item["id"] for item in items], ["keep-1"])
+        self.assertTrue(items.complete)
+        self.assertEqual(fake.calls, 2)
+
+    def test_transient_discovery_network_error_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientNetworkRequests({
+                "items": [{"id": "keep-1", "selected_repository": "org/one"}],
+            })
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual([item["id"] for item in items], ["keep-1"])
+        self.assertTrue(items.complete)
+        self.assertEqual(fake.calls, 2)
+
+    def test_transient_discovery_does_not_retry_past_the_budget(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientDiscoveryRequests(
+                {}, failures=1, status=503, retry_after="30"
+            )
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            MODULE.set_budget_deadline(MODULE.time.monotonic() + 5.0)
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+            MODULE.set_budget_deadline(0.0)
+        self.assertEqual(items, [])
+        self.assertFalse(items.complete)
+        self.assertEqual(fake.calls, 1)
+
+    def test_permanent_discovery_error_is_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _PermanentDiscoveryRequests(status=401)
+            MODULE.requests = fake
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(items, [])
+        self.assertFalse(items.complete)
+        self.assertEqual(fake.calls, 1)
 
     def test_discovery_stops_when_budget_is_exhausted(self):
         original = MODULE.requests
