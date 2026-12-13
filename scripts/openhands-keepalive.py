@@ -979,7 +979,7 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
         except ConversationNotFound:
             print(f"  resume wait: conversation {conversation_id[:8]} disappeared")
             return False
-        except requests.RequestException as exc:
+        except Exception as exc:
             print(f"  resume wait -haku ep\u00e4onnistui: {safe_error_label(exc)}")
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status is not None and status != 409 and status not in TRANSIENT_STATUSES:
@@ -1192,7 +1192,7 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                 return None
         print("  start-task timeout; uusi conversation valmistuu mahdollisesti myöhemmin")
         return None
-    except requests.RequestException as exc:
+    except Exception as exc:
         print(f"  start ep\u00e4onnistui: {safe_error_label(exc)}")
         return None
 
