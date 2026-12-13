@@ -216,9 +216,10 @@ ready. Therefore:
   dispatch API. That timer is **not** stored in this repository.
 - `keepalive-deadman.yml` is the dead-man's switch: it checks the newest
   `workflow_dispatch` run, fails if that completed run was unsuccessful, and
-  fails if the dispatch is older than ~45 minutes. Because the dead-man also
-  relies on GitHub's schedule, cron-job.org should additionally alert when a
-  dispatch fails.
+  fails if the dispatch is older than ~45 minutes. The check itself is
+  `scripts/check-deadman.sh`, covered by `tests/test_deadman_check.py`. Because
+  the dead-man also relies on GitHub's schedule, cron-job.org should additionally
+  alert when a dispatch fails.
 - `OPENHANDS_RUN_BUDGET_SECONDS` bounds a `--once` run. Discovery pagination,
   start-task polling and the recovery waits all respect it, so the job still
   writes its summary instead of dying on `timeout-minutes`.
