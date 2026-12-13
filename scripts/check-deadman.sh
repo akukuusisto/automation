@@ -10,8 +10,10 @@ case "$max_age" in
     ;;
 esac
 
+# A fork can validate its own dispatch; the canonical repository is the default.
+repo="${GITHUB_REPOSITORY:-akukuusisto/automation}"
 latest="$(gh run list \
-  --repo akukuusisto/automation \
+  --repo "$repo" \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
   --branch main \

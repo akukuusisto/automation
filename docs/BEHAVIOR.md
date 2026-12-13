@@ -256,7 +256,9 @@ ready. Therefore:
   dispatch API. That timer is **not** stored in this repository.
 - `keepalive-deadman.yml` is the dead-man's switch: it checks the newest
   `workflow_dispatch` run on `main`, fails if that completed run was
-  unsuccessful, and fails if the dispatch is older than ~45 minutes. The check
+  unsuccessful, and fails if the dispatch is older than ~45 minutes. It reads
+  the repository from `GITHUB_REPOSITORY` and falls back to
+  `akukuusisto/automation`, so a fork can validate its own dispatch. The check
   itself is `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. Because
   the dead-man also relies on GitHub's schedule, cron-job.org should additionally
