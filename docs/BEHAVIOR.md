@@ -274,7 +274,9 @@ ready. Therefore:
   branch from `DEADMAN_BRANCH` (the workflow sets that to the repository
   default branch; the script falls back to `main`). It falls back to
   `akukuusisto/automation` for the repository, so a fork can validate its own
-  dispatch. The check itself is `scripts/check-deadman.sh`, covered by
+  dispatch. A `dry-run=true` dispatch is not proof of life: the check skips it
+  and evaluates the newest real dispatch. The check itself is
+  `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. The log line names the repository, branch, and
   run URL, so an alert links to the run it describes; the same line and any
   failure, including configuration and `gh` query errors, are also written to

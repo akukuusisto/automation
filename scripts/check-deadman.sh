@@ -26,9 +26,9 @@ if ! latest="$(gh run list \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
   --branch "$branch" \
-  --limit 1 \
-  --json createdAt,startedAt,status,conclusion,url \
-  --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then
+  --limit 10 \
+  --json createdAt,startedAt,status,conclusion,url,displayTitle \
+  --jq '[.[] | select(((.displayTitle // "") | test("dry-run=true")) | not)] | .[0] // empty | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then
   echo "::error::gh run list epäonnistui. Tarkista GitHub CLI -autentikointi ja Actions-oikeudet."
   write_summary "### OpenHands keepalive dead-man" "" \
     "**At risk:** gh run list failed." "- repo=${repo}; branch=${branch}"
@@ -36,9 +36,9 @@ if ! latest="$(gh run list \
 fi
 
 if [ -z "$latest" ]; then
-  echo "::error::Yhtään workflow_dispatch keepalive-ajoa ei löytynyt."
+  echo "::error::Yhtään ei-dry-run workflow_dispatch keepalive-ajoa ei löytynyt."
   write_summary "### OpenHands keepalive dead-man" "" \
-    "**At risk:** no workflow_dispatch run found." "- repo=${repo}; branch=${branch}"
+    "**At risk:** no non-dry-run workflow_dispatch run found." "- repo=${repo}; branch=${branch}"
   exit 1
 fi
 

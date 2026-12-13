@@ -143,6 +143,71 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertIn("createdAt", args)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_dry_run_does_not_count_as_proof_of_life(self):
+        payload = json.dumps([
+            {
+                "createdAt": minutes_ago(5),
+                "startedAt": minutes_ago(5),
+                "status": "completed",
+                "conclusion": "success",
+                "url": "https://run/dry",
+                "displayTitle": "OpenHands keepalive (dry-run=true, discover=true)",
+            },
+            {
+                "createdAt": minutes_ago(60),
+                "startedAt": minutes_ago(60),
+                "status": "completed",
+                "conclusion": "success",
+                "url": "https://run/real",
+                "displayTitle": "OpenHands keepalive (dry-run=false, discover=true)",
+            },
+        ])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
+        self.assertIn("https://run/real", proc.stdout)
+        self.assertNotIn("https://run/dry", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_dry_run_is_skipped_for_a_fresh_real_run(self):
+        payload = json.dumps([
+            {
+                "createdAt": minutes_ago(5),
+                "startedAt": minutes_ago(5),
+                "status": "completed",
+                "conclusion": "success",
+                "url": "https://run/dry",
+                "displayTitle": "OpenHands keepalive (dry-run=true, discover=true)",
+            },
+            {
+                "createdAt": minutes_ago(5),
+                "startedAt": minutes_ago(5),
+                "status": "completed",
+                "conclusion": "success",
+                "url": "https://run/real",
+                "displayTitle": "OpenHands keepalive (dry-run=false, discover=true)",
+            },
+        ])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("https://run/real", proc.stdout)
+        self.assertNotIn("https://run/dry", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_only_dry_runs_fail_as_missing(self):
+        payload = json.dumps([{
+            "createdAt": minutes_ago(5),
+            "startedAt": minutes_ago(5),
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/dry",
+            "displayTitle": "OpenHands keepalive (dry-run=true, discover=true)",
+        }])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Yhtään", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
     def test_started_at_is_used_when_present(self):
         payload = json.dumps([{
             "createdAt": minutes_ago(60),
