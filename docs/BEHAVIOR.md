@@ -82,7 +82,10 @@ pagination hits its page limit, or the run does not discover at all,
 repositories missing from the listing were not checked and their streaks are
 preserved. Transient discovery failures (408, 429, 5xx and network errors) are
 retried up to three times, honouring `Retry-After`; a permanent error or an
-exhausted run budget falls back to the partial listing immediately.
+exhausted run budget falls back to the partial listing immediately. An
+incomplete discovery listing is recorded as `discovery-incomplete`, which is
+at risk, so `OPENHANDS_FAIL_ON_RISK=true` cannot report a green run when some
+repositories were never checked.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and
@@ -302,7 +305,8 @@ The step summary contains the per-repository outcome table plus three explicit
 sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
-  `net-error`, `error`, `sandbox-missing`, `not-found`, `budget-exhausted`.
+  `net-error`, `error`, `sandbox-missing`, `not-found`, `budget-exhausted`,
+  `state-error`, `discovery-incomplete`.
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
