@@ -726,6 +726,50 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.budget_exhausted = original_budget
             MODULE.start_conversation = original_start
 
+    def test_start_conversation_reports_budget_exhaustion(self):
+        original_budget = MODULE.budget_exhausted
+        try:
+            MODULE.budget_exhausted = lambda: True
+            with patch.object(
+                MODULE.requests,
+                "post",
+                return_value=FakeResponse({"id": "task-1", "status": "WORKING"}),
+            ):
+                result = MODULE.start_conversation(
+                    "https://app.all-hands.dev",
+                    {},
+                    "akukuusisto/battleweave",
+                    "continue",
+                    False,
+                )
+            self.assertEqual(result, "budget-exhausted")
+        finally:
+            MODULE.budget_exhausted = original_budget
+
+    def test_recovery_maps_start_budget_exhaustion(self):
+        original_budget = MODULE.budget_exhausted
+        original_start = MODULE.start_conversation
+        original_recent = MODULE.has_recent_start_task
+        try:
+            MODULE.budget_exhausted = lambda: False
+            MODULE.start_conversation = lambda *args, **kwargs: "budget-exhausted"
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                [{"id": "canonical", "sandbox_status": "MISSING"}],
+                keepalive_args(),
+                state,
+            )
+            self.assertEqual((cid, outcome), ("", "budget-exhausted"))
+            self.assertEqual(state["new_conversations"], set())
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.start_conversation = original_start
+            MODULE.has_recent_start_task = original_recent
+
 
 def keepalive_args(**overrides):
     from types import SimpleNamespace

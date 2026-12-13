@@ -37,7 +37,8 @@ optional `OPENHANDS_SKIP_TITLE_PREFIXES` Actions variable (comma-separated).
    retried on the next pass; a permanent failure is `nudge-failed` and remains
    at risk. Neither replaces a live conversation. If the run budget expires
    during recovery, recovery stops and reports `budget-exhausted` instead of
-   creating a replacement it cannot track.
+   creating a replacement it cannot track. The same outcome is reported if the
+   budget expires while waiting for a replacement start-task to become ready.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 
