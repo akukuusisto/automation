@@ -202,6 +202,9 @@ ready. Therefore:
 - a fallback resume uses the same cooldown. Its timestamp is kept in state even
   when the fallback conversation does not become the canonical result, so a
   failed fallback resume is not retried on every run;
+- a transient fallback resume is reported as `resume-retry`, not as a
+  replacement problem, so it is retried after the cooldown and escalates after
+  repeated failures instead of looking like a new-start issue;
 - a transient poll error (network, malformed response, `408`, `429`, or
   retryable `5xx`) is retried until the wait deadline; a permanent error (`401`,
   `403`, other `4xx`) ends the wait instead of consuming the whole timeout;

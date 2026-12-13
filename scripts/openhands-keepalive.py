@@ -1598,6 +1598,7 @@ def recover_repository_after_loss(
     if budget_exhausted():
         print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
         return "", "budget-exhausted"
+    resume_retry = False
     for candidate in candidates[1:]:
         if budget_exhausted():
             print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
@@ -1627,6 +1628,13 @@ def recover_repository_after_loss(
             resumed = try_resume(base_url, headers, sandbox_id, args.dry_run)
             state["last_resume"][resume_key] = time.time()
             state.setdefault("resume_keep", set()).add(resume_key)
+            if resumed == RESUME_TRANSIENT:
+                print(
+                    "  fallback: resume epäonnistui tilapäisesti -> "
+                    "yritetään seuraavalla kierroksella"
+                )
+                resume_retry = True
+                continue
             if resumed != RESUME_OK:
                 continue
             if not args.dry_run:
@@ -1657,6 +1665,9 @@ def recover_repository_after_loss(
     if budget_exhausted():
         print("  fallback: run budget ylitetty ennen korvaavaa conversaatiota")
         return "", "budget-exhausted"
+
+    if resume_retry:
+        return "", "resume-retry"
 
     if has_recent_start_task(base_url, headers, repository, limit=args.discover_limit):
         return "", "replacement-start-skipped"

@@ -723,12 +723,16 @@ class NudgeRecoveryTests(unittest.TestCase):
     def test_fallback_resume_records_cooldown_after_transient_failure(self):
         original_resume = MODULE.try_resume
         original_recent = MODULE.has_recent_start_task
+        original_start = MODULE.start_conversation
         try:
             calls = []
             MODULE.try_resume = (
                 lambda *args: calls.append("resume") or MODULE.RESUME_TRANSIENT
             )
-            MODULE.has_recent_start_task = lambda *args, **kwargs: True
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            MODULE.start_conversation = lambda *args, **kwargs: self.fail(
+                "a transient fallback resume must not start a replacement"
+            )
             from types import SimpleNamespace
             args = SimpleNamespace(
                 dry_run=False,
@@ -750,13 +754,14 @@ class NudgeRecoveryTests(unittest.TestCase):
                 candidates, args, state,
             )
 
-            self.assertEqual((cid, outcome), ("", "replacement-start-skipped"))
+            self.assertEqual((cid, outcome), ("", "resume-retry"))
             self.assertEqual(calls, ["resume"])
             self.assertGreater(state["last_resume"][key], 0)
             self.assertIn(key, state["resume_keep"])
         finally:
             MODULE.try_resume = original_resume
             MODULE.has_recent_start_task = original_recent
+            MODULE.start_conversation = original_start
 
     def test_recovery_stops_when_run_budget_is_exhausted(self):
         original_budget = MODULE.budget_exhausted
