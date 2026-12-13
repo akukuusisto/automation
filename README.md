@@ -67,6 +67,9 @@ ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
   improvement. A research/recommendation PR is left for human review and is not
   merged.
 - `task` mode still stops on `DONE`.
+- Every keepalive run writes a redacted `keepalive-report.json` and uploads it
+  as a 14-day artifact. The report has a versioned schema and one row per
+  repository, so a dashboard can consume it without parsing the log.
 - Every loop pass reviews **all open PRs in the repository**, not only the
   current agent's. A PR is merged only when its implementation and tests are
   sound, required checks are green, and there are no conflicts or unresolved
