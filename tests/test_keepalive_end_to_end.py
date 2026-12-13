@@ -62,6 +62,9 @@ PROBE_REAL = "real0001-1111-2222-3333-444444444444"
 # hidasta sandboxia, joka ei ehdi RUNNING-tilaan yhden keepalive-kierroksen
 # resume-odotuksen aikana.
 STUCK_SANDBOXES = set()
+# Sandboxit, jotka jäävät PAUSED-tilaan resume-pyynnön jälkeen. Tämä mallintaa
+# resume-odotuksen timeoutia ja cooldownin säilymistä ajokertojen välillä.
+PAUSED_AFTER_RESUME_SANDBOXES = set()
 # Conversationit, joiden send-message hylätään pysyvästi. Nuden epäonnistuminen
 # ei saa korvata tervettä conversationia.
 FAILING_NUDGE_IDS = set()
@@ -144,6 +147,9 @@ class _FakeOpenHands(BaseHTTPRequestHandler):
             sandbox_id = self.path.split("/api/v1/sandboxes/")[1].split("/")[0]
             if sandbox_id in FAILING_RESUME_SANDBOXES:
                 self._send({"detail": "resume busy"}, 503)
+                return
+            if sandbox_id in PAUSED_AFTER_RESUME_SANDBOXES:
+                self._send({"ok": True})
                 return
             next_status = "STARTING" if sandbox_id in STUCK_SANDBOXES else "RUNNING"
             for item in CONVERSATIONS.values():
@@ -489,6 +495,8 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                     "OPENHANDS_FAIL_ON_RISK": "1",
                     "OPENHANDS_STATE_FILE": state_path,
                     "OPENHANDS_RETRY_ALERT_AFTER": "2",
+                    # Test escalation, not the persisted resume cooldown.
+                    "OPENHANDS_RESUME_COOLDOWN": "0",
                 }
                 first_proc, first_summary = self._run_once(
                     tmp_dir, dry_run=False, extra_env=env
@@ -532,6 +540,64 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                     second_proc.stdout,
                     second_summary,
                 )
+            )
+
+    def test_resume_cooldown_persists_across_runs(self):
+        """Toinen ajo cooldownin sisällä ei resumaa samaa sandboxia uudelleen."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        cid = "persist1-1111-2222-3333-444444444444"
+        sandbox = "sandbox-" + cid[:8]
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[cid] = conversation(
+                cid, "org/persist", "2026-10-02T10:00:00Z", "PAUSED", None, OLD
+            )
+            PAUSED_AFTER_RESUME_SANDBOXES.add(sandbox)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                state_path = str(pathlib.Path(tmp_dir) / "retry-state.json")
+                env = {
+                    "OPENHANDS_STATE_FILE": state_path,
+                    "OPENHANDS_RESUME_COOLDOWN": "900",
+                    "OPENHANDS_RESUME_WAIT_SECONDS": "1",
+                    "OPENHANDS_RESUME_POLL_INTERVAL": "1",
+                }
+                first_proc, first_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+                _posted_paths.clear()
+                second_proc, second_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+                state_text = pathlib.Path(state_path).read_text(encoding="utf-8")
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            PAUSED_AFTER_RESUME_SANDBOXES.discard(sandbox)
+
+        failures = []
+        for name, ok in (
+            ("the first run resumes", "/resume" in first_proc.stdout
+             or "resume poll" in first_proc.stdout),
+            ("the first run reports resuming", "resuming" in first_proc.stdout),
+            ("the first summary is in progress", "In progress (1)" in first_summary),
+            ("the second run does not resume again",
+             not any(path.endswith("/resume") for path in _posted_paths)),
+            ("the second run still nudges the paused sandbox",
+             "nudged" in second_proc.stdout),
+            ("the persisted cooldown is visible in the state file",
+             "last_resume" in state_text),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\n--- first stdout ---\n%s\n"
+                "--- second stdout ---\n%s\n--- second summary ---\n%s"
+                % (", ".join(failures), first_proc.stdout, second_proc.stdout,
+                   second_summary)
             )
 
     def test_resumed_transient_nudge_failure_is_in_progress(self):
@@ -652,6 +718,8 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                     "OPENHANDS_FAIL_ON_RISK": "1",
                     "OPENHANDS_STATE_FILE": state_path,
                     "OPENHANDS_RETRY_ALERT_AFTER": "2",
+                    # Test escalation, not the persisted resume cooldown.
+                    "OPENHANDS_RESUME_COOLDOWN": "0",
                 }
                 first_proc, first_summary = self._run_once(
                     tmp_dir, dry_run=False, extra_env=env

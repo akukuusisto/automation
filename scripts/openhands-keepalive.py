@@ -22,6 +22,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -524,39 +525,51 @@ def retry_state_key(conversation_id):
     return hashlib.sha256(conversation_id.encode("utf-8")).hexdigest()
 
 
-def load_retry_streaks(path):
-    """Load consecutive transient-retry counts from the previous run."""
+def load_state(path):
+    """Load retry streaks and resume cooldown timestamps from the previous run."""
     if not path:
-        return {}
+        return {}, {}
     try:
         with open(path, encoding="utf-8") as handle:
             payload = json.load(handle)
     except FileNotFoundError:
-        return {}
+        return {}, {}
     except Exception as exc:
-        print(f"  retry-tilan luku epäonnistui: {safe_error_label(exc)}")
-        return {}
-    if not isinstance(payload, dict) or payload.get("version") != 1:
-        return {}
-    raw = payload.get("retry_streaks")
-    if not isinstance(raw, dict):
-        return {}
+        print(f"  tilan luku epäonnistui: {safe_error_label(exc)}")
+        return {}, {}
+    if not isinstance(payload, dict) or payload.get("version") not in (1, 2):
+        return {}, {}
+    raw_streaks = payload.get("retry_streaks")
     streaks = {}
-    for conversation_id, record in raw.items():
-        if not isinstance(conversation_id, str) or not isinstance(record, dict):
-            continue
-        outcome = record.get("outcome")
-        try:
-            count = int(record.get("count", 0))
-        except (TypeError, ValueError):
-            continue
-        if outcome in RETRY_OUTCOMES and count > 0:
-            streaks[conversation_id] = {"outcome": outcome, "count": count}
-    return streaks
+    if isinstance(raw_streaks, dict):
+        for conversation_id, record in raw_streaks.items():
+            if not isinstance(conversation_id, str) or not isinstance(record, dict):
+                continue
+            outcome = record.get("outcome")
+            try:
+                count = int(record.get("count", 0))
+            except (TypeError, ValueError):
+                continue
+            if outcome in RETRY_OUTCOMES and count > 0:
+                streaks[conversation_id] = {"outcome": outcome, "count": count}
+
+    resume_times = {}
+    raw_resume = payload.get("last_resume")
+    if payload.get("version") == 2 and isinstance(raw_resume, dict):
+        for conversation_id, timestamp in raw_resume.items():
+            if not isinstance(conversation_id, str) or isinstance(timestamp, bool):
+                continue
+            try:
+                timestamp = float(timestamp)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(timestamp) and timestamp > 0:
+                resume_times[conversation_id] = timestamp
+    return streaks, resume_times
 
 
-def save_retry_streaks(path, streaks):
-    """Persist retry streaks atomically so a crash cannot truncate the file."""
+def save_state(path, streaks, resume_times):
+    """Persist retry streaks and resume times atomically."""
     if not path:
         return
     try:
@@ -565,13 +578,17 @@ def save_retry_streaks(path, streaks):
         temporary = path + ".tmp"
         with open(temporary, "w", encoding="utf-8") as handle:
             json.dump(
-                {"version": 1, "retry_streaks": streaks},
+                {
+                    "version": 2,
+                    "retry_streaks": streaks,
+                    "last_resume": resume_times,
+                },
                 handle,
                 sort_keys=True,
             )
         os.replace(temporary, path)
     except Exception as exc:
-        print(f"  retry-tilan tallennus epäonnistui: {safe_error_label(exc)}")
+        print(f"  tilan tallennus epäonnistui: {safe_error_label(exc)}")
 
 
 def update_retry_streak(streaks, conversation_id, outcome):
@@ -604,26 +621,42 @@ def escalate_stuck_retries(results, streaks, threshold):
     return escalated
 
 
-def prune_retry_streaks(streaks, results, complete=True):
-    """Drop streaks for conversations that are no longer checked.
+def _checked_state_keys(results, complete):
+    """Return hashed keys that were actually checked, or None to keep all.
 
     A budget-exhausted row means the repository was skipped, not removed.
-    Keeping every streak then avoids resetting escalation for repositories
-    that the next run will check again. An incomplete discovery listing has
-    the same problem: repositories missing from the listing were not checked.
+    An incomplete discovery listing has the same problem: repositories
+    missing from the listing were not checked.
     """
     if not complete or not results:
-        return
+        return None
     if any(final_outcome(outcome) == "budget-exhausted" for _, _, outcome in results):
-        return
-    current = {
+        return None
+    return {
         retry_state_key(conversation_id)
         for _, conversation_id, _ in results
         if conversation_id
     }
+
+
+def prune_retry_streaks(streaks, results, complete=True):
+    """Drop streaks for conversations that are no longer checked."""
+    current = _checked_state_keys(results, complete)
+    if current is None:
+        return
     for state_key in list(streaks):
         if state_key not in current:
             del streaks[state_key]
+
+
+def prune_resume_times(resume_times, results, complete=True):
+    """Drop resume timestamps for conversations that are no longer checked."""
+    current = _checked_state_keys(results, complete)
+    if current is None:
+        return
+    for state_key in list(resume_times):
+        if state_key not in current:
+            del resume_times[state_key]
 
 
 def parse_updated_at(value: str) -> float:
@@ -1388,11 +1421,12 @@ def check_conversation(base_url, headers, conv_id, args, state):
             # Jos resume vahvistetaan tällä kierroksella RUNNING-tilaan, nudge
             # saa lähteä heti: outcome on silloin "resumed->nudged".
             resume_prefix = ""
-            last_resume = state["last_resume"].get(conv_id, 0.0)
+            resume_key = retry_state_key(conv_id)
+            last_resume = state["last_resume"].get(resume_key, 0.0)
             if now - last_resume >= args.resume_cooldown:
                 print("  Sandbox PAUSED -> resume...")
                 resumed = try_resume(base_url, headers, sandbox_id, dry_run)
-                state["last_resume"][conv_id] = now
+                state["last_resume"][resume_key] = now
                 if resumed == RESUME_TRANSIENT:
                     print(
                         "  Resume epäonnistui tilapäisesti -> "
@@ -1798,8 +1832,14 @@ def main():
 
     base_url = args.base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
-    retry_streaks = load_retry_streaks(state_file) if args.once and not dry_run else {}
+    retry_streaks, last_resume = (
+        load_state(state_file) if args.once and not dry_run else ({}, {})
+    )
+    state = {
+        "nudges": {},
+        "last_resume": last_resume,
+        "new_conversations": set(),
+    }
     seed_ids = resolve_conversation_ids(args)
     skip_ids = resolve_skip_ids()
     skip_repositories = resolve_skip_repositories()
@@ -1900,7 +1940,8 @@ def main():
     if args.once and not dry_run:
         results = escalate_stuck_retries(results, retry_streaks, retry_alert_after)
         prune_retry_streaks(retry_streaks, results, fleet_complete)
-        save_retry_streaks(state_file, retry_streaks)
+        prune_resume_times(state["last_resume"], results, fleet_complete)
+        save_state(state_file, retry_streaks, state["last_resume"])
 
     if args.once:
         write_step_summary(results)
