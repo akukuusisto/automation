@@ -763,6 +763,44 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.has_recent_start_task = original_recent
             MODULE.start_conversation = original_start
 
+    def test_fallback_permanent_resume_failure_starts_replacement(self):
+        original_resume = MODULE.try_resume
+        original_recent = MODULE.has_recent_start_task
+        original_start = MODULE.start_conversation
+        try:
+            calls = []
+            MODULE.try_resume = (
+                lambda *args: calls.append("resume") or MODULE.RESUME_PERMANENT
+            )
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            MODULE.start_conversation = lambda *args, **kwargs: "new"
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {
+                    "id": "older",
+                    "sandbox_status": "PAUSED",
+                    "sandbox_id": "sandbox-older",
+                },
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                candidates,
+                keepalive_args(),
+                state,
+            )
+
+            self.assertEqual((cid, outcome), ("new", "sandbox-replaced"))
+            self.assertEqual(calls, ["resume"])
+            self.assertEqual(state["new_conversations"], {"new"})
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.has_recent_start_task = original_recent
+            MODULE.start_conversation = original_start
+
     def test_fallback_resume_timeout_reports_resuming_without_replacement(self):
         original_resume = MODULE.try_resume
         original_wait = MODULE.wait_for_resumed_sandbox
