@@ -842,6 +842,42 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.has_recent_start_task = original_recent
             MODULE.start_conversation = original_start
 
+    def test_fallback_resume_wait_budget_reports_budget_exhausted(self):
+        original_resume = MODULE.try_resume
+        original_wait = MODULE.wait_for_resumed_sandbox
+        original_start = MODULE.start_conversation
+        try:
+            MODULE.try_resume = lambda *args: MODULE.RESUME_OK
+            MODULE.wait_for_resumed_sandbox = lambda *args, **kwargs: MODULE.WAIT_BUDGET
+            MODULE.start_conversation = lambda *args, **kwargs: self.fail(
+                "an exhausted run budget must not start a replacement"
+            )
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {
+                    "id": "older",
+                    "sandbox_status": "PAUSED",
+                    "sandbox_id": "sandbox-older",
+                },
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                candidates,
+                keepalive_args(),
+                state,
+            )
+
+            self.assertEqual((cid, outcome), ("", "budget-exhausted"))
+            self.assertEqual(state["new_conversations"], set())
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.wait_for_resumed_sandbox = original_wait
+            MODULE.start_conversation = original_start
+
     def test_fallback_resume_wait_error_reports_failed_without_replacement(self):
         original_resume = MODULE.try_resume
         original_wait = MODULE.wait_for_resumed_sandbox
