@@ -1127,25 +1127,70 @@ def count_trailing_user_messages(events) -> int:
         return 0
 
 
+def _events_from_payload(payload):
+    if isinstance(payload, dict):
+        for key in ("items", "results", "events"):
+            if isinstance(payload.get(key), list):
+                return payload[key]
+        return []
+    return payload if isinstance(payload, list) else []
+
+
 def fetch_recent_events(base_url, headers, conversation_id, limit=20):
-    try:
-        r = requests.get(
-            f"{base_url}/api/v1/conversation/{conversation_id}/events/search",
-            headers=headers,
-            params={"limit": limit, "sort_order": "TIMESTAMP_DESC"},
-            timeout=30,
-        )
-        r.raise_for_status()
-        payload = r.json()
-        if isinstance(payload, dict):
-            for key in ("items", "results", "events"):
-                if isinstance(payload.get(key), list):
-                    return payload[key]
-            return []
-        return payload if isinstance(payload, list) else []
-    except Exception as exc:
-        print(f"  event-haku ep\u00e4onnistui: {safe_error_label(exc)}")
-        return None
+    last_error = None
+    for attempt in range(1, GET_RETRY_ATTEMPTS + 1):
+        try:
+            r = requests.get(
+                f"{base_url}/api/v1/conversation/{conversation_id}/events/search",
+                headers=headers,
+                params={"limit": limit, "sort_order": "TIMESTAMP_DESC"},
+                timeout=30,
+            )
+            status = getattr(r, "status_code", 200)
+            if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
+                delay = _get_retry_delay(getattr(r, "headers", None))
+                if budget_exhausted() or delay > budget_remaining():
+                    r.raise_for_status()
+                print(
+                    f"  event-haku: tilap\u00e4inen HTTP {status} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            r.raise_for_status()
+            return _events_from_payload(r.json())
+        except RequestsHTTPError as exc:
+            last_error = exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
+                delay = _get_retry_delay(
+                    getattr(getattr(exc, "response", None), "headers", None)
+                )
+                if budget_exhausted() or delay > budget_remaining():
+                    break
+                print(
+                    f"  event-haku: tilap\u00e4inen HTTP {status} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            break
+        except RequestsRequestException as exc:
+            last_error = exc
+            if attempt >= GET_RETRY_ATTEMPTS:
+                break
+            if budget_exhausted() or GET_RETRY_DELAY > budget_remaining():
+                break
+            print(
+                f"  event-haku: verkkovirhe ({safe_error_label(exc)}) -> "
+                f"uusi yritys {GET_RETRY_DELAY:.1f}s kuluttua"
+            )
+            time.sleep(GET_RETRY_DELAY)
+        except Exception as exc:
+            last_error = exc
+            break
+    print(f"  event-haku ep\u00e4onnistui: {safe_error_label(last_error)}")
+    return None
 
 
 def latest_activity_ts(base_url, headers, conversation_id, updated_ts: float):

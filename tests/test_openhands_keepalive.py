@@ -1793,6 +1793,56 @@ class GetConversationRetryTests(unittest.TestCase):
         self.assertEqual(fake.calls, 1)
 
 
+class EventHistoryRetryTests(unittest.TestCase):
+    def tearDown(self):
+        MODULE.set_budget_deadline(0.0)
+
+    def test_transient_status_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientStatusRequests([{"source": "agent", "text": "x"}])
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            events = MODULE.fetch_recent_events(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual(events, [{"source": "agent", "text": "x"}])
+        self.assertEqual(fake.calls, 2)
+
+    def test_network_error_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientNetworkRequests([{"source": "user", "text": "x"}])
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            events = MODULE.fetch_recent_events(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual(events, [{"source": "user", "text": "x"}])
+        self.assertEqual(fake.calls, 2)
+
+    def test_permanent_error_is_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _PermanentHttpRequests(status=401)
+            MODULE.requests = fake
+            events = MODULE.fetch_recent_events(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+        self.assertIsNone(events)
+        self.assertEqual(fake.calls, 1)
+
+
 class _NotFoundRequests:
     def __init__(self):
         self.calls = 0
