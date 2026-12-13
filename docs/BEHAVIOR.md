@@ -70,7 +70,8 @@ cannot stay green forever. After `OPENHANDS_RETRY_ALERT_AFTER` consecutive runs
 which is at risk and fails the run when `OPENHANDS_FAIL_ON_RISK=true`. A healthy
 outcome clears the counter, and a dry run never changes it. A run that exhausts
 its budget keeps every counter: the skipped repositories were not checked, so
-their escalation must not reset.
+their escalation must not reset. A run that checks no conversations at all
+(discovery failure or an empty fleet) also keeps every counter.
 
 ### Loop mode never stops
 
