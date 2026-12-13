@@ -51,7 +51,7 @@ on:
         default: true
         type: boolean
 
-run-name: "OpenHands keepalive (dry-run=${{ inputs.dry-run || false }}, discover=${{ inputs.discover || false }})"
+run-name: "OpenHands keepalive (dry-run=${{ inputs.dry-run || false }}, discover=${{ github.event_name == 'schedule' || inputs.discover || false }})"
 
 permissions:
   contents: read
