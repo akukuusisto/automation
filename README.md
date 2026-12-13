@@ -95,6 +95,8 @@ Secrets belong in repository settings, never in this repository:
 - `OPENHANDS_CONVERSATION_IDS`
 - `OPENHANDS_SKIP_IDS`
 - `OPENHANDS_SKIP_REPOSITORIES`
+- `OPENHANDS_SKIP_TITLE_PREFIXES` (optional; prefer a secret, a repository
+  variable is a fallback)
 - `OPENHANDS_NUDGE`
 
 ## Contributing

@@ -6,7 +6,8 @@ Disposable environment-probe sessions (titles beginning with `zz env probe`,
 `zz environment probe`, `zz env test`, or `zz probe`) are excluded from agent
 selection. They are neither nudged nor stopped, so a probe cannot become a
 managed agent or consume a repository's nudge budget. Add more prefixes with the
-optional `OPENHANDS_SKIP_TITLE_PREFIXES` Actions variable (comma-separated).
+optional `OPENHANDS_SKIP_TITLE_PREFIXES` secret (comma-separated; a repository
+variable is a fallback).
 
 > Tämä repositorio on julkinen, joten Actions-logit ja step summaryt ovat julkisia.
 > Tässä dokumentissa ei ole conversation-UUID:ita, salaisuuksia eikä yksityisten
@@ -330,7 +331,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope |
 | `OPENHANDS_SKIP_IDS` | — | conversations to ignore |
 | `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; excluded repositories are never managed |
-| `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore |
+| `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore; prefer a secret, a repository variable is a fallback |
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
 | `OPENHANDS_NUDGE_MODE` | `loop` | `loop` (never stops) or `task` (`DONE` stops) |
 | `OPENHANDS_IDLE_TIMEOUT` | `900` | idle seconds before a nudge is considered |
