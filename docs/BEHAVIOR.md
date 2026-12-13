@@ -41,7 +41,9 @@ variable is a fallback).
    creating a replacement it cannot track. Recovery re-checks the budget before
    each older candidate, so an exhausted run does not keep sending resumes. The
    same outcome is reported if the budget expires while waiting for a replacement
-   start-task to become ready.
+   start-task to become ready. A lookup that returns HTTP 404 or 410 is treated
+   as gone too, so the same recovery path runs instead of reporting a transient
+   HTTP error.
 8. A conversation that is resumed or replaced automatically becomes canonical on
    the next run when its sandbox is usable.
 

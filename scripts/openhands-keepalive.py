@@ -722,7 +722,7 @@ def get_conversation(base_url, headers, conversation_id):
                 timeout=30,
             )
             status = getattr(response, "status_code", 200)
-            if status == 404:
+            if status in GONE_STATUSES:
                 raise ConversationNotFound(conversation_id)
             if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
                 delay = _get_retry_delay(getattr(response, "headers", None))
@@ -757,6 +757,8 @@ def get_conversation(base_url, headers, conversation_id):
         except RequestsHTTPError as exc:
             last_error = exc
             status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status in GONE_STATUSES:
+                raise ConversationNotFound(conversation_id)
             if status in TRANSIENT_STATUSES and attempt < GET_RETRY_ATTEMPTS:
                 delay = _get_retry_delay(
                     getattr(getattr(exc, "response", None), "headers", None)

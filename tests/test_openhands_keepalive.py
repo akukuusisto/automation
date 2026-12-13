@@ -1790,6 +1790,32 @@ class GetConversationRetryTests(unittest.TestCase):
             MODULE.requests = original
         self.assertEqual(fake.calls, 1)
 
+    def test_archived_status_is_not_found_and_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _GoneRequests(410)
+            MODULE.requests = fake
+            with self.assertRaises(MODULE.ConversationNotFound):
+                MODULE.get_conversation(
+                    "https://app.all-hands.dev", {}, "conversation-1"
+                )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(fake.calls, 1)
+
+    def test_archived_http_error_is_not_found(self):
+        original = MODULE.requests
+        try:
+            fake = _PermanentHttpRequests(status=410)
+            MODULE.requests = fake
+            with self.assertRaises(MODULE.ConversationNotFound):
+                MODULE.get_conversation(
+                    "https://app.all-hands.dev", {}, "conversation-1"
+                )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(fake.calls, 1)
+
     def test_permanent_error_is_not_retried(self):
         original = MODULE.requests
         try:
@@ -1862,6 +1888,18 @@ class _NotFoundRequests:
         self.calls += 1
         response = FakeResponse({})
         response.status_code = 404
+        return response
+
+
+class _GoneRequests:
+    def __init__(self, status=410):
+        self.status = status
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        response = FakeResponse({})
+        response.status_code = self.status
         return response
 
 
