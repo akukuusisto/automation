@@ -138,6 +138,7 @@ jobs:
           # in a row the retry becomes an at-risk outcome and the run fails.
           OPENHANDS_RETRY_ALERT_AFTER: "4"
           OPENHANDS_STATE_FILE: .keepalive-state.json
+          OPENHANDS_REPORT_JSON: .keepalive-report.json
           # Defence in depth: verbose output is disabled in public Actions logs.
           OPENHANDS_VERBOSE: "false"
           # Pidä conversation-otsikot muodossa "repo: ..." (ilman omistajaa),
@@ -163,3 +164,10 @@ jobs:
       - name: Warn when retry state save failed
         if: always() && steps.save_retry_state.outcome == 'failure'
         run: echo "::warning::Retry state cache save failed; the next run may reset retry streaks."
+      - name: Upload keepalive report
+        if: always() && hashFiles('.keepalive-report.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: keepalive-report-${{ github.run_id }}
+          path: .keepalive-report.json
+          retention-days: 14
