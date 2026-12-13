@@ -194,6 +194,20 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("epäonnistui", proc.stdout)
 
+    def test_step_summary_marks_a_failed_run(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            summary = pathlib.Path(tmp_dir) / "summary.md"
+            proc = self._run(
+                "|".join(
+                    [minutes_ago(5), "completed", "failure", "https://run/1"]
+                ),
+                summary_path=summary,
+            )
+            self.assertEqual(proc.returncode, 1)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("At risk", text)
+            self.assertIn("https://run/1", text)
+
     def test_step_summary_includes_the_run_link(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             summary = pathlib.Path(tmp_dir) / "summary.md"
