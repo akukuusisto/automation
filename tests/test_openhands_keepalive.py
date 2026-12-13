@@ -330,6 +330,45 @@ class RepositorySelectionTests(unittest.TestCase):
                                     MODULE.main()
         summary.assert_called_once_with([])
 
+    def test_incomplete_discovery_with_only_excluded_repos_fails_on_risk(self):
+        from types import SimpleNamespace
+
+        args = SimpleNamespace(
+            once=True,
+            run_budget=0,
+            base_url="https://app.all-hands.dev",
+            idle_timeout=900,
+            min_nudge_interval=900,
+            max_stalled_nudges=4,
+            verbose=False,
+            discover=True,
+            fail_on_risk=True,
+        )
+
+        def collect_groups(*_args, excluded_repositories=None, **_kwargs):
+            excluded_repositories.add("example-org/skip-this-repo")
+            return {}, False
+
+        with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
+            with patch.object(MODULE, "parse_args", return_value=args):
+                with patch.object(MODULE, "resolve_conversation_ids", return_value=[]):
+                    with patch.object(MODULE, "resolve_skip_ids", return_value=set()):
+                        with patch.object(
+                            MODULE,
+                            "resolve_skip_repositories",
+                            return_value={"example-org/skip-this-repo"},
+                        ):
+                            with patch.object(
+                                MODULE,
+                                "collect_conversation_groups",
+                                side_effect=collect_groups,
+                            ):
+                                with patch.object(MODULE, "write_step_summary") as summary:
+                                    with self.assertRaises(SystemExit) as raised:
+                                        MODULE.main()
+        self.assertEqual(raised.exception.code, 4)
+        summary.assert_called_once_with([("", "", "discovery-incomplete")])
+
     def test_main_succeeds_when_only_probes_remain(self):
         from types import SimpleNamespace
 

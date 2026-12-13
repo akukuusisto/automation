@@ -2064,7 +2064,18 @@ def main():
                 f"{len(excluded_probe_ids)} probe sessions)."
             )
             if args.once:
-                write_step_summary([])
+                results = []
+                if getattr(args, "discover", False) and not fleet_complete:
+                    results.append(("", "", "discovery-incomplete"))
+                write_step_summary(results)
+                if results and getattr(args, "fail_on_risk", False):
+                    print(
+                        "  discovery on puutteellinen eik\u00e4 yht\u00e4\u00e4n "
+                        "hallittavaa conversationia l\u00f6ytynyt -> "
+                        "keepalive-ajo ep\u00e4onnistuu.",
+                        file=sys.stderr,
+                    )
+                    sys.exit(4)
             return
         print("Ei hallittavia conversationeita l\u00f6ydetty.", file=sys.stderr)
         sys.exit(2)

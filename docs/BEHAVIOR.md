@@ -89,7 +89,9 @@ repositories were never checked. Conversation lookups also retry transient
 statuses and network errors up to three times before they become
 `http-error` or `net-error`. A non-positive `OPENHANDS_DISCOVER_LIMIT` or
 `OPENHANDS_DISCOVER_MAX_PAGES` is rejected with exit code 2 instead of
-producing an empty listing that looks complete.
+producing an empty listing that looks complete. An incomplete discovery that
+leaves no managed conversation after exclusions is also marked
+`discovery-incomplete`, so it cannot report a green run.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and
