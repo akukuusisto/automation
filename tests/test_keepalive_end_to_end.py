@@ -542,6 +542,39 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                 )
             )
 
+    def test_corrupt_state_is_reported_and_replaced(self):
+        """Rikkinäinen state ei saa nollata eskalointia hiljaisesti."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            state_path = pathlib.Path(tmp_dir) / "retry-state.json"
+            state_path.write_text("{not json", encoding="utf-8")
+            env = {
+                "OPENHANDS_STATE_FILE": str(state_path),
+                "OPENHANDS_FAIL_ON_RISK": "1",
+            }
+            proc, summary = self._run_once(
+                tmp_dir, dry_run=False, extra_env=env
+            )
+            state = json.loads(state_path.read_text(encoding="utf-8"))
+
+        failures = []
+        for name, ok in (
+            ("the run fails as at risk", proc.returncode == 4),
+            ("the state error is reported", "state-error" in proc.stdout),
+            ("the summary lists the state error",
+             "state-error" in summary and "At risk (" in summary),
+            ("the state file is replaced", state.get("version") == 2),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), proc.stdout, summary)
+            )
+
     def test_resume_cooldown_persists_across_runs(self):
         """Toinen ajo cooldownin sisällä ei resumaa samaa sandboxia uudelleen."""
         import tempfile

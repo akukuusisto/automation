@@ -39,6 +39,10 @@ class ConversationNotFound(RuntimeError):
     """Raised only when OpenHands confirms that a conversation no longer exists."""
 
 
+class StateFileError(RuntimeError):
+    """Raised when the persisted state exists but cannot be trusted."""
+
+
 # outcome-luokat: mik\u00e4 vaatii palautuksen, mik\u00e4 n\u00e4kyy ihmiselle
 # Nudge-virhe ei ole menetetty conversation: sandbox voi olla RUNNING ja
 # seuraava kierros voi lähettää nuden uudelleen. Siksi se ei laukaise
@@ -87,6 +91,7 @@ AT_RISK_OUTCOMES = {
     "replacement-start-skipped",
     "starting-stuck",
     "not-running",
+    "state-error",
 }
 TRANSIENT_STATUSES = (408, 429, 500, 502, 503, 504)
 # 404/410 send-messagesta tarkoittaa ett\u00e4 conversation on arkistoitu tai
@@ -535,10 +540,11 @@ def load_state(path):
     except FileNotFoundError:
         return {}, {}
     except Exception as exc:
-        print(f"  tilan luku epäonnistui: {safe_error_label(exc)}")
-        return {}, {}
-    if not isinstance(payload, dict) or payload.get("version") not in (1, 2):
-        return {}, {}
+        raise StateFileError(safe_error_label(exc)) from exc
+    if not isinstance(payload, dict):
+        raise StateFileError("state payload is not an object")
+    if payload.get("version") not in (1, 2):
+        raise StateFileError("unsupported state version")
     raw_streaks = payload.get("retry_streaks")
     streaks = {}
     if isinstance(raw_streaks, dict):
@@ -1832,9 +1838,19 @@ def main():
 
     base_url = args.base_url.rstrip("/")
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-    retry_streaks, last_resume = (
-        load_state(state_file) if args.once and not dry_run else ({}, {})
-    )
+    state_error = ""
+    if args.once and not dry_run:
+        try:
+            retry_streaks, last_resume = load_state(state_file)
+        except StateFileError as exc:
+            state_error = str(exc)
+            print(
+                f"  tilan luku epäonnistui: {state_error} -> "
+                "jatketaan puhtaalla tilalla"
+            )
+            retry_streaks, last_resume = {}, {}
+    else:
+        retry_streaks, last_resume = {}, {}
     state = {
         "nudges": {},
         "last_resume": last_resume,
@@ -1938,6 +1954,8 @@ def main():
         print()
 
     if args.once and not dry_run:
+        if state_error:
+            results.append(("", "", "state-error"))
         results = escalate_stuck_retries(results, retry_streaks, retry_alert_after)
         prune_retry_streaks(retry_streaks, results, fleet_complete)
         prune_resume_times(state["last_resume"], results, fleet_complete)
@@ -1966,7 +1984,7 @@ def main():
         ]
         if at_risk and args.fail_on_risk:
             print(
-                f"  {len(at_risk)} repositoriota jäi riskitilaan -> "
+                f"  {len(at_risk)} kohdetta jäi riskitilaan -> "
                 "keepalive-ajo epäonnistuu, jotta valvonta hälyttää.",
                 file=sys.stderr,
             )

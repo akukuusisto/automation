@@ -60,7 +60,8 @@ ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
 - A transient nudge or resume failure is retried on the next pass. A resume
   retry respects the persisted resume cooldown. Retry counts persist between
   runs; after four consecutive failures the run fails as at risk instead of
-  staying green forever.
+  staying green forever. A corrupt state file is reported as `state-error`,
+  fails the run once, and is replaced with a valid state file.
 - `loop` mode never stops. When an agent runs out of work, the nudge ladder asks
   it to continue current work, take the next roadmap/issue item, or start a new
   improvement. A research/recommendation PR is left for human review and is not

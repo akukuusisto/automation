@@ -80,6 +80,11 @@ discovery listing does the same: if a page fails, pagination hits its page
 limit, or the run does not discover at all, repositories missing from the
 listing were not checked and their streaks are preserved.
 
+A corrupt or unknown-version state file is not ignored silently. The run
+continues with empty state, adds `state-error` to the at-risk summary, and
+rewrites a valid version 2 file so the next run can escalate again. With
+`OPENHANDS_FAIL_ON_RISK=true` the run fails once, making the reset visible.
+
 ### Loop mode never stops
 
 In `loop` mode there is **no stop token**. An agent cannot end the loop by

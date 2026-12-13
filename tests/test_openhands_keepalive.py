@@ -2440,20 +2440,13 @@ class RetryStreakTests(unittest.TestCase):
             )
             self.assertNotIn(conversation_id, path.read_text(encoding="utf-8"))
 
-    def test_unknown_state_version_is_ignored(self):
-        payload = {
-            "version": 99,
-            "retry_streaks": {
-                MODULE.retry_state_key("conv"): {
-                    "outcome": "nudge-retry",
-                    "count": 3,
-                }
-            },
-        }
+    def test_unknown_state_version_is_reported(self):
+        payload = {"version": 99, "retry_streaks": {}}
         with tempfile.TemporaryDirectory() as tmp_dir:
             path = pathlib.Path(tmp_dir) / "state.json"
             path.write_text(json.dumps(payload), encoding="utf-8")
-            self.assertEqual(MODULE.load_state(str(path))[0], {})
+            with self.assertRaises(MODULE.StateFileError):
+                MODULE.load_state(str(path))
 
     def test_state_file_does_not_contain_raw_conversation_id(self):
         conversation_id = "3f0e2f0e-raw-conversation-id"
@@ -2464,14 +2457,18 @@ class RetryStreakTests(unittest.TestCase):
             MODULE.save_state(str(path), streaks, {})
             self.assertNotIn(conversation_id, path.read_text(encoding="utf-8"))
 
-    def test_missing_or_corrupt_state_file_is_ignored(self):
-        self.assertEqual(MODULE.load_state("")[0], {})
+    def test_missing_state_file_is_ignored(self):
+        self.assertEqual(MODULE.load_state(""), ({}, {}))
         with tempfile.TemporaryDirectory() as tmp_dir:
             missing = str(pathlib.Path(tmp_dir) / "missing.json")
-            self.assertEqual(MODULE.load_state(missing)[0], {})
+            self.assertEqual(MODULE.load_state(missing), ({}, {}))
+
+    def test_corrupt_state_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
             corrupt = pathlib.Path(tmp_dir) / "corrupt.json"
             corrupt.write_text("{not json", encoding="utf-8")
-            self.assertEqual(MODULE.load_state(str(corrupt))[0], {})
+            with self.assertRaises(MODULE.StateFileError):
+                MODULE.load_state(str(corrupt))
 
 
 class OutcomeClassificationTests(unittest.TestCase):
@@ -2491,6 +2488,7 @@ class OutcomeClassificationTests(unittest.TestCase):
             "budget-exhausted",
             "nudge-retry-stuck",
             "resume-retry-stuck",
+            "state-error",
         ):
             with self.subTest(outcome=outcome):
                 self.assertIn(outcome, MODULE.AT_RISK_OUTCOMES)
