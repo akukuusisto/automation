@@ -270,13 +270,14 @@ ready. Therefore:
   unsuccessful, and fails if the dispatch is older than ~45 minutes. Age is
   measured from the run start time, falling back to its creation time when it
   has not started yet; a re-run is therefore not judged by the original
-  creation time. It reads the repository from `GITHUB_REPOSITORY` and the
-  branch from `DEADMAN_BRANCH` (the workflow sets that to the repository
-  default branch; the script falls back to `main`). It falls back to
-  `akukuusisto/automation` for the repository, so a fork can validate its own
-  dispatch. A `dry-run=true` dispatch is not proof of life: the check skips it
-  and evaluates the newest real dispatch. The log line and summary report how
-  many dry-run dispatches were skipped. The check itself is
+  creation time. The parser accepts ISO-8601 timestamps with fractional
+  seconds and does not depend on GNU `date`. It reads the repository from
+  `GITHUB_REPOSITORY` and the branch from `DEADMAN_BRANCH` (the workflow sets
+  that to the repository default branch; the script falls back to `main`). It
+  falls back to `akukuusisto/automation` for the repository, so a fork can
+  validate its own dispatch. A `dry-run=true` dispatch is not proof of life:
+  the check skips it and evaluates the newest real dispatch. The log line and
+  summary report how many dry-run dispatches were skipped. The check itself is
   `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. The log line names the run timestamp,
   repository, branch, and run URL, so an alert links to the run it describes.

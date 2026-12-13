@@ -8,6 +8,21 @@ write_summary() {
   printf '%s\n' "$@" >> "$summary_file"
 }
 
+parse_timestamp() {
+  python3 - "$1" <<'PY'
+import sys
+from datetime import datetime
+
+try:
+    value = datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
+except ValueError:
+    raise SystemExit(1)
+if value.tzinfo is None:
+    raise SystemExit(1)
+print(int(value.timestamp()))
+PY
+}
+
 max_age="${MAX_AGE_MINUTES:-45}"
 case "$max_age" in
   ''|0|*[!0-9]*)
@@ -59,7 +74,7 @@ if [ -z "$run_at" ] || [ -z "$status" ] || [ -z "$run_url" ]; then
     "**At risk:** incomplete run record." "- repo=${repo}; branch=${branch}"
   exit 1
 fi
-if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
+if ! latest_epoch="$(parse_timestamp "$run_at")"; then
   echo "::error::gh run list palautti virheellisen aikaleiman: ${run_at}."
   write_summary "### OpenHands keepalive dead-man" "" \
     "**At risk:** invalid run timestamp '${run_at}'." \
