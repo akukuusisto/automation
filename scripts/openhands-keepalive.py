@@ -1997,6 +1997,12 @@ def main():
     if args.max_stalled_nudges <= 0:
         print("--max-stalled-nudges pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
+    if getattr(args, "discover_limit", 50) <= 0:
+        print("--discover-limit pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
+    if getattr(args, "discover_max_pages", 100) <= 0:
+        print("--discover-max-pages pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
     retry_alert_after = getattr(args, "retry_alert_after", 4)
     if retry_alert_after <= 0:
         print("--retry-alert-after pit\u00e4\u00e4 olla > 0", file=sys.stderr)
