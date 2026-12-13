@@ -515,7 +515,9 @@ def load_retry_streaks(path):
     except Exception as exc:
         print(f"  retry-tilan luku epäonnistui: {safe_error_label(exc)}")
         return {}
-    raw = payload.get("retry_streaks") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        return {}
+    raw = payload.get("retry_streaks")
     if not isinstance(raw, dict):
         return {}
     streaks = {}

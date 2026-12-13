@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import pathlib
 import tempfile
 import unittest
@@ -1987,6 +1988,21 @@ class RetryStreakTests(unittest.TestCase):
             path = str(pathlib.Path(tmp_dir) / "state.json")
             MODULE.save_retry_streaks(path, streaks)
             self.assertEqual(MODULE.load_retry_streaks(path), streaks)
+
+    def test_unknown_state_version_is_ignored(self):
+        payload = {
+            "version": 2,
+            "retry_streaks": {
+                MODULE.retry_state_key("conv"): {
+                    "outcome": "nudge-retry",
+                    "count": 3,
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            self.assertEqual(MODULE.load_retry_streaks(str(path)), {})
 
     def test_state_file_does_not_contain_raw_conversation_id(self):
         conversation_id = "3f0e2f0e-raw-conversation-id"
