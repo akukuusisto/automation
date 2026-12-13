@@ -2033,6 +2033,18 @@ def write_json_report(results, path, dry_run=False):
         return "report-error"
 
 
+def emit_once_outputs(results, args):
+    report_error = write_json_report(
+        results,
+        getattr(args, "report_json", ""),
+        dry_run=getattr(args, "dry_run", False),
+    )
+    if report_error:
+        results.append(("", "", report_error))
+    write_step_summary(results)
+    return results
+
+
 def write_step_summary(results):
     path = os.getenv("GITHUB_STEP_SUMMARY", "")
     if not path:
@@ -2221,7 +2233,7 @@ def main():
                 results = []
                 if getattr(args, "discover", False) and not fleet_complete:
                     results.append(("", "", "discovery-incomplete"))
-                write_step_summary(results)
+                results = emit_once_outputs(results, args)
                 if results and getattr(args, "fail_on_risk", False):
                     print(
                         "  discovery on puutteellinen eik\u00e4 yht\u00e4\u00e4n "
@@ -2231,6 +2243,15 @@ def main():
                     )
                     sys.exit(4)
             return
+        if args.once:
+            results = emit_once_outputs([], args)
+            if results and getattr(args, "fail_on_risk", False):
+                print(
+                    "  yht\u00e4\u00e4n hallittavaa conversationia ei l\u00f6ytynyt -> "
+                    "keepalive-ajo ep\u00e4onnistuu.",
+                    file=sys.stderr,
+                )
+                sys.exit(4)
         print("Ei hallittavia conversationeita l\u00f6ydetty.", file=sys.stderr)
         sys.exit(2)
 
@@ -2315,12 +2336,7 @@ def main():
             results.append(("", "", "state-error"))
 
     if args.once:
-        report_error = write_json_report(
-            results, getattr(args, "report_json", ""), dry_run=args.dry_run
-        )
-        if report_error:
-            results.append(("", "", report_error))
-        write_step_summary(results)
+        results = emit_once_outputs(results, args)
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:
             print(

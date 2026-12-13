@@ -254,6 +254,30 @@ class KeepaliveEndToEndTests(unittest.TestCase):
             )
 
 
+    def test_report_is_written_for_an_empty_fleet(self):
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        try:
+            CONVERSATIONS.clear()
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                report = os.path.join(tmp_dir, "report.json")
+                proc, summary = self._run_once(
+                    tmp_dir, extra_env={"OPENHANDS_REPORT_JSON": report}
+                )
+                with open(report, encoding="utf-8") as handle:
+                    data = json.load(handle)
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["summary"]["total"], 0)
+        self.assertEqual(data["results"], [])
+        self.assertIn("Summary:", summary)
+
+
     def test_a_woken_conversation_is_nudged_in_the_same_pass(self):
         """PAUSED -> resume -> odota RUNNING -> nudge, samalla kierroksella.
 

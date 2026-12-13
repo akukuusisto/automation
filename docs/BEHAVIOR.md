@@ -108,7 +108,8 @@ making the reset visible.
 ### Run report
 
 `--once` can write a redacted JSON report with `--report-json PATH` or
-`OPENHANDS_REPORT_JSON`; using it without `--once` is rejected. The report has
+`OPENHANDS_REPORT_JSON`; using it without `--once` is rejected. The report is
+written for every `--once` run, including an empty fleet. It has
 `schema_version` 1, `generated_at`, `run_id`, `dry_run`, and one entry per
 repository. Each entry has the repository label, the short conversation label,
 the raw outcome, the final outcome, and the `at_risk` and `needs_human` flags.
