@@ -2240,6 +2240,46 @@ class StepSummaryRedactionTests(unittest.TestCase):
         self.assertIn("At risk (1)", summary)
 
 
+class JsonReportTests(unittest.TestCase):
+    def test_report_is_redacted_and_has_summary(self):
+        MODULE._REPO_LABELS.clear()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            error = MODULE.write_json_report(
+                [
+                    ("org/secret-project", "12345678-aaaa-bbbb-cccc-dddddddddddd", "nudged"),
+                    ("org/other", "abcdef01-aaaa-bbbb-cccc-dddddddddddd", "confirmation"),
+                    ("org/third", "deadbeef", "discovery-incomplete"),
+                ],
+                path,
+                dry_run=True,
+            )
+            self.assertIsNone(error)
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+
+        rendered = json.dumps(data)
+        self.assertTrue(data["dry_run"])
+        self.assertEqual(data["summary"]["total"], 3)
+        self.assertEqual(data["summary"]["needs_human"], 1)
+        self.assertEqual(data["summary"]["at_risk"], 1)
+        self.assertEqual(data["results"][0]["conversation"], "12345678")
+        self.assertNotIn("secret-project", rendered)
+        self.assertIn("repo#1", rendered)
+        self.assertNotIn("12345678-aaaa", rendered)
+
+    def test_report_write_error_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            error = MODULE.write_json_report(
+                [("org/one", "deadbeef", "nudged")],
+                os.path.join(tmp, "missing", "report.json"),
+            )
+        self.assertEqual(error, "report-error")
+
+    def test_empty_report_path_is_a_noop(self):
+        self.assertIsNone(MODULE.write_json_report([], ""))
+
+
 class OutcomeMatchingTests(unittest.TestCase):
     def test_nudge_failure_is_not_recovery_but_final_state_is_used(self):
         self.assertFalse(

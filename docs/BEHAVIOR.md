@@ -105,6 +105,16 @@ state write also adds `state-error`, because losing retry streaks would hide
 repeated failures. With `OPENHANDS_FAIL_ON_RISK=true` the run fails once,
 making the reset visible.
 
+### Run report
+
+`--once` can write a redacted JSON report with `--report-json PATH` or
+`OPENHANDS_REPORT_JSON`. Each entry has the repository label, the short
+conversation label, the raw outcome, the final outcome, and the `at_risk` and
+`needs_human` flags. The summary contains totals, recovered count, and outcome
+counts. The workflow writes `.keepalive-report.json` and uploads it as a
+`keepalive-report-<run_id>` artifact with 14-day retention. A failed report
+write is `report-error`, which is at risk.
+
 ### Loop mode never stops
 
 In `loop` mode there is **no stop token**. An agent cannot end the loop by
@@ -372,6 +382,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
 | `OPENHANDS_RETRY_ALERT_AFTER` | `4` | consecutive transient retries before the outcome becomes at risk |
 | `OPENHANDS_STATE_FILE` | — | path for retry and resume-cooldown state between runs; the workflow uses `.keepalive-state.json` |
+| `OPENHANDS_REPORT_JSON` | — | write a redacted machine-readable report at the end of `--once`; the workflow uses `.keepalive-report.json` and uploads it as an artifact |
 | `OPENHANDS_TITLE_SYNC` | `true` | keep conversation titles starting with the repository name |
 | `OPENHANDS_VERBOSE` | `false` | local only: disable redaction |
 | `OPENHANDS_AUTO_DISCOVER` | `false` | discover conversations instead of using seeds |

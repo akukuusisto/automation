@@ -95,6 +95,7 @@ AT_RISK_OUTCOMES = {
     "not-running",
     "state-error",
     "discovery-incomplete",
+    "report-error",
 }
 TRANSIENT_STATUSES = (408, 429, 500, 502, 503, 504)
 # 404/410 send-messagesta tarkoittaa ett\u00e4 conversation on arkistoitu tai
@@ -426,6 +427,11 @@ def parse_args():
         "--state-file",
         default=os.getenv("OPENHANDS_STATE_FILE", ""),
         help="Polku, johon peräkkäiset retryt tallennetaan ajokertojen välillä",
+    )
+    parser.add_argument(
+        "--report-json",
+        default=os.getenv("OPENHANDS_REPORT_JSON", ""),
+        help="Kirjoita koneellisesti luettava yhteenveto annettuun tiedostoon",
     )
     parser.add_argument(
         "--fail-on-attention",
@@ -1971,6 +1977,60 @@ def collect_conversation_groups(
     return groups, fleet_complete
 
 
+def write_json_report(results, path, dry_run=False):
+    """Write a redacted, machine-readable run report. Return an error label or None."""
+    if not path:
+        return None
+    at_risk = [
+        row for row in results if final_outcome(row[2]) in AT_RISK_OUTCOMES
+    ]
+    needs_human = [
+        row for row in results if final_outcome(row[2]) in NEEDS_HUMAN_OUTCOMES
+    ]
+    recovered = [
+        row for row in results
+        if len(outcome_parts(row[2])) > 1
+        and final_outcome(row[2]) in RECOVERED_OUTCOMES
+    ]
+    counts = {}
+    for _, _, outcome in results:
+        counts[outcome] = counts.get(outcome, 0) + 1
+    payload = {
+        "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+            timespec="seconds"
+        ),
+        "dry_run": bool(dry_run),
+        "results": [
+            {
+                "repository": label_repository(repository),
+                "conversation": label_conversation(cid) if cid else "",
+                "outcome": outcome,
+                "final_outcome": final_outcome(outcome),
+                "at_risk": final_outcome(outcome) in AT_RISK_OUTCOMES,
+                "needs_human": final_outcome(outcome) in NEEDS_HUMAN_OUTCOMES,
+            }
+            for repository, cid, outcome in results
+        ],
+        "summary": {
+            "total": len(results),
+            "at_risk": len(at_risk),
+            "needs_human": len(needs_human),
+            "recovered": len(recovered),
+            "counts": counts,
+        },
+    }
+    tmp_path = f"{path}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2, sort_keys=True)
+            fh.write("\n")
+        os.replace(tmp_path, path)
+        return None
+    except Exception as exc:
+        print(f"  raportin kirjoitus epäonnistui: {safe_error_label(exc)}")
+        return "report-error"
+
+
 def write_step_summary(results):
     path = os.getenv("GITHUB_STEP_SUMMARY", "")
     if not path:
@@ -2250,6 +2310,11 @@ def main():
             results.append(("", "", "state-error"))
 
     if args.once:
+        report_error = write_json_report(
+            results, getattr(args, "report_json", ""), dry_run=args.dry_run
+        )
+        if report_error:
+            results.append(("", "", report_error))
         write_step_summary(results)
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:
