@@ -68,7 +68,7 @@ if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
 fi
 now_epoch="$(date -u +%s)"
 age_minutes=$(( (now_epoch - latest_epoch) / 60 ))
-info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; dry_runs_skipped=${dry_runs_skipped}; repo=${repo}; branch=${branch}; run=${run_url}."
+info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; run_at=${run_at}; status=${status}; conclusion=${conclusion:-pending}; dry_runs_skipped=${dry_runs_skipped}; repo=${repo}; branch=${branch}; run=${run_url}."
 echo "$info"
 write_summary "### OpenHands keepalive dead-man" "" "- ${info}"
 
