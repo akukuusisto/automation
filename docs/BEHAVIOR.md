@@ -275,9 +275,9 @@ ready. Therefore:
   dispatch. The check itself is `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. The log line names the repository, branch, and
   run URL, so an alert links to the run it describes; the same line and any
-  failure are also written to the GitHub step summary. A failed `gh` query or a
-  malformed run record produces an explicit `::error::` message instead of a
-  bare shell error.
+  failure, including configuration and `gh` query errors, are also written to
+  the GitHub step summary. A failed `gh` query or a malformed run record
+  produces an explicit `::error::` message instead of a bare shell error.
   Because the dead-man also relies on GitHub's schedule, cron-job.org should
   additionally alert when a dispatch fails.
 - `OPENHANDS_RUN_BUDGET_SECONDS` bounds a `--once` run. Discovery pagination,

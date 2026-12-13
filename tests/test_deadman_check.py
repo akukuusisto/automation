@@ -222,6 +222,26 @@ class DeadmanCheckTests(unittest.TestCase):
             self.assertIn("At risk", text)
             self.assertIn("https://run/1", text)
 
+    def test_step_summary_marks_configuration_and_query_failures(self):
+        cases = (
+            ("invalid max age", {"record": "", "max_age": "abc"}),
+            ("gh failure", {"record": "", "gh_exit": 1}),
+            ("missing run", {"record": ""}),
+            ("malformed record", {"record": "|||"}),
+            (
+                "invalid timestamp",
+                {"record": "not-a-date|completed|success|https://run/1"},
+            ),
+        )
+        for name, kwargs in cases:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp_dir:
+                summary = pathlib.Path(tmp_dir) / "summary.md"
+                record = kwargs.pop("record")
+                proc = self._run(record, summary_path=summary, **kwargs)
+                self.assertEqual(proc.returncode, 1)
+                text = summary.read_text(encoding="utf-8")
+                self.assertIn("At risk", text)
+
     def test_stale_run_fails(self):
         proc = self._run(
             "|".join([minutes_ago(60), "completed", "success", "https://run/1"])
