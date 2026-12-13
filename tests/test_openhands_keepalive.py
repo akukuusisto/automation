@@ -648,7 +648,7 @@ class NudgeRecoveryTests(unittest.TestCase):
             calls = []
             MODULE.try_resume = lambda *args: calls.append("resume") or MODULE.RESUME_OK
             MODULE.wait_for_resumed_sandbox = (
-                lambda *args, **kwargs: calls.append("wait") or True
+                lambda *args, **kwargs: calls.append("wait") or MODULE.WAIT_RUNNING
             )
             MODULE.check_conversation = lambda *args: calls.append("check") or "nudged"
 
@@ -961,7 +961,7 @@ class NudgeHygieneTests(unittest.TestCase):
             # Oikea odotus kest\u00e4\u00e4 resume_wait_seconds; sen semantiikka on
             # katettu ResumeRecoveryTests-luokassa. T\u00e4ss\u00e4 riitt\u00e4\u00e4 ett\u00e4
             # resume ei vaadi nudgea samalla kierroksella.
-            MODULE.wait_for_resumed_sandbox = lambda *a, **k: True
+            MODULE.wait_for_resumed_sandbox = lambda *a, **k: MODULE.WAIT_RUNNING
             state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
             if last_resume_offset is not None:
                 state["last_resume"]["conversation-1"] = (
@@ -1626,7 +1626,7 @@ class MalformedResponseTests(unittest.TestCase):
                 timeout=0,
                 interval=1,
             )
-            self.assertFalse(result)
+            self.assertEqual(result, MODULE.WAIT_TIMEOUT)
         finally:
             MODULE.get_conversation = original_get
             MODULE.budget_exhausted = original_budget
@@ -2129,6 +2129,16 @@ class ResumeRecoveryTests(unittest.TestCase):
         finally:
             MODULE.budget_exhausted = original_budget
 
+    def test_resume_wait_error_is_reported_as_resume_failed(self):
+        outcome, calls = self._run(self._args(), ["PAUSED", "ERROR"])
+        self.assertEqual(outcome, "resume-failed")
+        self.assertEqual(calls, [])
+
+    def test_resume_wait_missing_conversation_triggers_recovery(self):
+        outcome, calls = self._run(self._args(), ["PAUSED", "MISSING"])
+        self.assertEqual(outcome, "not-found")
+        self.assertEqual(calls, [])
+
     def test_failed_resume_reports_failure_without_nudging(self):
         outcome, calls = self._run(self._args(), ["PAUSED"], resume=False)
         self.assertEqual(outcome, "resume-failed")
@@ -2139,7 +2149,7 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertEqual(outcome, "resumed")
         self.assertEqual(calls, [])
 
-    def test_wait_returns_false_when_the_sandbox_errors(self):
+    def test_wait_reports_error_when_the_sandbox_errors(self):
         original_get = MODULE.get_conversation
         original_sleep = MODULE.time.sleep
         try:
@@ -2151,9 +2161,9 @@ class ResumeRecoveryTests(unittest.TestCase):
         finally:
             MODULE.get_conversation = original_get
             MODULE.time.sleep = original_sleep
-        self.assertFalse(ready)
+        self.assertEqual(ready, MODULE.WAIT_ERROR)
 
-    def test_wait_returns_true_once_running(self):
+    def test_wait_returns_running_once_ready(self):
         original_get = MODULE.get_conversation
         original_sleep = MODULE.time.sleep
         statuses = iter(["STARTING", "RUNNING"])
@@ -2166,7 +2176,7 @@ class ResumeRecoveryTests(unittest.TestCase):
         finally:
             MODULE.get_conversation = original_get
             MODULE.time.sleep = original_sleep
-        self.assertTrue(ready)
+        self.assertEqual(ready, MODULE.WAIT_RUNNING)
 
     def test_wait_retries_a_transient_error(self):
         original_get = MODULE.get_conversation
@@ -2192,7 +2202,7 @@ class ResumeRecoveryTests(unittest.TestCase):
         finally:
             MODULE.get_conversation = original_get
             MODULE.time.sleep = original_sleep
-        self.assertTrue(ready)
+        self.assertEqual(ready, MODULE.WAIT_RUNNING)
         self.assertEqual(len(calls), 2)
 
     def test_wait_stops_on_a_permanent_error(self):
@@ -2218,7 +2228,7 @@ class ResumeRecoveryTests(unittest.TestCase):
         finally:
             MODULE.get_conversation = original_get
             MODULE.time.sleep = original_sleep
-        self.assertFalse(ready)
+        self.assertEqual(ready, MODULE.WAIT_PERMANENT)
         self.assertEqual(len(calls), 1)
 
     def test_wait_stops_when_run_budget_is_exhausted(self):
@@ -2242,7 +2252,7 @@ class ResumeRecoveryTests(unittest.TestCase):
             MODULE.get_conversation = original_get
             MODULE.time.sleep = original_sleep
             MODULE.set_budget_deadline(0.0)
-        self.assertFalse(ready)
+        self.assertEqual(ready, MODULE.WAIT_BUDGET)
         self.assertEqual(calls, [])
 
 

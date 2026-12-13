@@ -112,6 +112,15 @@ RESUME_OK = "ok"
 RESUME_TRANSIENT = "transient"
 RESUME_PERMANENT = "permanent"
 
+# wait_for_resumed_sandbox kertoo miksi odotus päättyi. Pelkkä False ei riitä:
+# timeout on odotettu välitila, mutta MISSING/ERROR/permanentti virhe ei ole.
+WAIT_RUNNING = "running"
+WAIT_TIMEOUT = "timeout"
+WAIT_MISSING = "missing"
+WAIT_ERROR = "error"
+WAIT_BUDGET = "budget-exhausted"
+WAIT_PERMANENT = "permanent"
+
 # --- Julkisen repon suojaus -------------------------------------------------
 # Actions-logit ja step summaryt ovat julkisessa repossa julkisia, joten
 # oletuksena repositorion nimi\u00e4, conversation-title\u00e4 eik\u00e4 t\u00e4ytt\u00e4 UUID:t\u00e4
@@ -983,10 +992,12 @@ def try_resume(base_url, headers, sandbox_id, dry_run):
 
 
 def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, timeout=90, interval=5):
-    """Wait for a resumed sandbox to become RUNNING before using the conversation.
+    """Wait for a resumed sandbox and return why the wait ended.
 
     Resuming is asynchronous: the sandbox reports STARTING first and OpenHands
-    rejects send-message with HTTP 409 until it is RUNNING.
+    rejects send-message with HTTP 409 until it is RUNNING. A plain timeout is
+    an expected in-progress state; MISSING, ERROR, or a permanent API error is
+    not, and the caller must classify it as a failure.
     """
     timeout = max(0, int(timeout))
     interval = max(1, int(interval))
@@ -995,35 +1006,37 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
     while True:
         if budget_exhausted():
             print("  resume wait: run budget ylitetty")
-            return False
+            return WAIT_BUDGET
         attempt += 1
         try:
             conversation = get_conversation(base_url, headers, conversation_id)
         except ConversationNotFound:
             print(f"  resume wait: conversation {conversation_id[:8]} disappeared")
-            return False
+            return WAIT_MISSING
         except Exception as exc:
             print(f"  resume wait -haku ep\u00e4onnistui: {safe_error_label(exc)}")
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status is not None and status != 409 and status not in TRANSIENT_STATUSES:
-                return False
+                return WAIT_PERMANENT
             if time.time() >= deadline or budget_exhausted():
-                return False
+                return WAIT_BUDGET if budget_exhausted() else WAIT_TIMEOUT
             time.sleep(min(interval, max(1, deadline - time.time())))
             continue
 
         sandbox_status = conversation.get("sandbox_status")
         print(f"  resume poll {attempt}: sandbox={sandbox_status}")
         if sandbox_status == "RUNNING":
-            return True
-        if sandbox_status in ("MISSING", "ERROR"):
-            return False
+            return WAIT_RUNNING
+        if sandbox_status == "MISSING":
+            return WAIT_MISSING
+        if sandbox_status == "ERROR":
+            return WAIT_ERROR
         if budget_exhausted():
             print("  resume wait: run budget ylitetty")
-            return False
+            return WAIT_BUDGET
         if time.time() >= deadline:
             print(f"  resume wait timeout after {timeout}s (sandbox={sandbox_status})")
-            return False
+            return WAIT_TIMEOUT
         time.sleep(min(interval, max(1, deadline - time.time())))
 
 
@@ -1392,17 +1405,27 @@ def check_conversation(base_url, headers, conv_id, args, state):
                 if dry_run:
                     print("  DRY-RUN: sandboxin palautumista ei odotettu")
                     return "resumed"
-                if not wait_for_resumed_sandbox(
+                wait_status = wait_for_resumed_sandbox(
                     base_url,
                     headers,
                     conv_id,
                     sandbox_id,
                     timeout=args.resume_wait_seconds,
                     interval=args.resume_poll_interval,
-                ):
-                    if budget_exhausted():
+                )
+                if wait_status != WAIT_RUNNING:
+                    if wait_status == WAIT_BUDGET:
                         print("  Resume wait: run budget ylitetty")
                         return "budget-exhausted"
+                    if wait_status == WAIT_MISSING:
+                        print("  Resume wait: conversation katosi")
+                        return "not-found"
+                    if wait_status in (WAIT_ERROR, WAIT_PERMANENT):
+                        print(
+                            f"  Resume wait epäonnistui ({wait_status}) -> "
+                            "conversation jää riskitilaan"
+                        )
+                        return "resume-failed"
                     print(
                         "  Sandbox ei ehtinyt RUNNING-tilaan -> "
                         "odotetaan seuraavaa keepalive-kierrosta"
@@ -1553,15 +1576,20 @@ def recover_repository_after_loss(
             sandbox_id = candidate.get("sandbox_id") or ""
             if try_resume(base_url, headers, sandbox_id, args.dry_run) != RESUME_OK:
                 continue
-            if not args.dry_run and not wait_for_resumed_sandbox(
-                base_url,
-                headers,
-                cid,
-                sandbox_id,
-                timeout=args.resume_wait_seconds,
-                interval=args.resume_poll_interval,
-            ):
-                continue
+            if not args.dry_run:
+                wait_status = wait_for_resumed_sandbox(
+                    base_url,
+                    headers,
+                    cid,
+                    sandbox_id,
+                    timeout=args.resume_wait_seconds,
+                    interval=args.resume_poll_interval,
+                )
+                if wait_status == WAIT_BUDGET:
+                    print("  fallback: run budget ylitetty resume-odossa")
+                    return "", "budget-exhausted"
+                if wait_status != WAIT_RUNNING:
+                    continue
 
         outcome = check_conversation(base_url, headers, cid, args, state)
         if outcome in RECOVERY_OUTCOMES:
