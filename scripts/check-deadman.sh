@@ -41,7 +41,7 @@ if ! latest="$(gh run list \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
   --branch "$branch" \
-  --limit 10 \
+  --limit 50 \
   --json createdAt,startedAt,status,conclusion,url,displayTitle \
   --jq '. as $runs | if ($runs | length) == 0 then empty else ([$runs[] | select(((.displayTitle // "") | test("dry-run=true")) | not)] as $real | [(if $real[0] == null then "" else (if ($real[0].startedAt // "") == "" then $real[0].createdAt else $real[0].startedAt end) end), ($real[0].status // ""), ($real[0].conclusion // ""), ($real[0].url // ""), (($runs | length) - ($real | length))] | join("|")) end')"; then
   echo "::error::gh run list epäonnistui. Tarkista GitHub CLI -autentikointi ja Actions-oikeudet."

@@ -56,13 +56,20 @@ class DeadmanCheckTests(unittest.TestCase):
                 'fi\n'
                 'if [ -n "$FAKE_PAYLOAD" ]; then\n'
                 '  filter=""\n'
+                '  limit=""\n'
                 '  previous=""\n'
                 '  for arg in "$@"; do\n'
-                '    if [ "$previous" = "--jq" ]; then filter="$arg"; break; fi\n'
+                '    if [ "$previous" = "--jq" ]; then filter="$arg"; fi\n'
+                '    if [ "$previous" = "--limit" ]; then limit="$arg"; fi\n'
                 '    previous="$arg"\n'
                 '  done\n'
                 '  if [ -z "$filter" ]; then echo "missing --jq" >&2; exit 2; fi\n'
-                '  printf "%s" "$FAKE_PAYLOAD" | jq -r "$filter"\n'
+                '  if [ -n "$limit" ]; then\n'
+                '    payload="$(printf "%s" "$FAKE_PAYLOAD" | jq ".[0:$limit]")"\n'
+                '  else\n'
+                '    payload="$FAKE_PAYLOAD"\n'
+                '  fi\n'
+                '  printf "%s" "$payload" | jq -r "$filter"\n'
                 '  exit 0\n'
                 'fi\n'
                 'printf "%s\\n" "$FAKE_RECORD"\n',
@@ -202,6 +209,32 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertIn("https://run/real", proc.stdout)
         self.assertIn("dry_runs_skipped=1", proc.stdout)
         self.assertNotIn("https://run/dry", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_many_newer_dry_runs_do_not_hide_a_real_run(self):
+        payload = []
+        for minute in range(1, 12):
+            payload.append({
+                "createdAt": minutes_ago(minute),
+                "startedAt": minutes_ago(minute),
+                "status": "completed",
+                "conclusion": "success",
+                "url": f"https://run/dry-{minute}",
+                "displayTitle": "OpenHands keepalive (dry-run=true, discover=true)",
+            })
+        payload.append({
+            "createdAt": minutes_ago(20),
+            "startedAt": minutes_ago(20),
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/real",
+            "displayTitle": "OpenHands keepalive (dry-run=false, discover=true)",
+        })
+        proc = self._run("", payload=json.dumps(payload))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("https://run/real", proc.stdout)
+        self.assertIn("dry_runs_skipped=11", proc.stdout)
+        self.assertNotIn("https://run/dry-", proc.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
     def test_only_dry_runs_fail_as_missing(self):
