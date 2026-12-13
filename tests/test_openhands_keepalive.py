@@ -802,6 +802,46 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.has_recent_start_task = original_recent
             MODULE.start_conversation = original_start
 
+    def test_fallback_resume_wait_missing_allows_replacement(self):
+        original_resume = MODULE.try_resume
+        original_wait = MODULE.wait_for_resumed_sandbox
+        original_recent = MODULE.has_recent_start_task
+        original_start = MODULE.start_conversation
+        try:
+            MODULE.try_resume = lambda *args: MODULE.RESUME_OK
+            MODULE.wait_for_resumed_sandbox = (
+                lambda *args, **kwargs: MODULE.WAIT_MISSING
+            )
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            MODULE.start_conversation = lambda *args, **kwargs: "new"
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                dry_run=False,
+                discover_limit=50,
+                nudge="continue",
+                resume_cooldown=900,
+                resume_wait_seconds=90,
+                resume_poll_interval=5,
+            )
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "older", "sandbox_status": "PAUSED", "sandbox_id": "sandbox-older"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev", {}, "akukuusisto/battleweave",
+                candidates, args, state,
+            )
+
+            self.assertEqual((cid, outcome), ("new", "sandbox-replaced"))
+            self.assertEqual(state["new_conversations"], {"new"})
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.wait_for_resumed_sandbox = original_wait
+            MODULE.has_recent_start_task = original_recent
+            MODULE.start_conversation = original_start
+
     def test_fallback_resume_wait_error_reports_failed_without_replacement(self):
         original_resume = MODULE.try_resume
         original_wait = MODULE.wait_for_resumed_sandbox

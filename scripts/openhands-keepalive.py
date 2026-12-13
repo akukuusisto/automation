@@ -1665,6 +1665,12 @@ def recover_repository_after_loss(
                     )
                     resume_failed = True
                     continue
+                if wait_status == WAIT_MISSING:
+                    print(
+                        "  fallback: conversation katosi resume-odossa -> "
+                        "jatketaan seuraavaan ehdokkaaseen"
+                    )
+                    continue
                 if wait_status != WAIT_RUNNING:
                     continue
 

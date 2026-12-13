@@ -207,7 +207,9 @@ ready. Therefore:
   repeated failures instead of looking like a new-start issue;
 - a fallback resume that times out while the sandbox is still starting is
   reported as `resuming`, and a wait error is `resume-failed`; neither starts a
-  replacement while the fallback sandbox may still be coming up or broken;
+  replacement while the fallback sandbox may still be coming up or broken. A
+  fallback conversation that disappears during the wait is skipped, and the
+  normal replacement path may run;
 - a transient poll error (network, malformed response, `408`, `429`, or
   retryable `5xx`) is retried until the wait deadline; a permanent error (`401`,
   `403`, other `4xx`) ends the wait instead of consuming the whole timeout;
