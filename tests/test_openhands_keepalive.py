@@ -1237,15 +1237,21 @@ class _StubResponse:
 class _NudgeRequests:
     """app send-message -> app_status, runtime /events ja /run -> 204."""
 
-    def __init__(self, app_status, app_headers=None):
+    def __init__(self, app_status, app_headers=None, run_status=204, run_error=None):
         self.app_status = app_status
         self.app_headers = app_headers or {}
+        self.run_status = run_status
+        self.run_error = run_error
         self.urls = []
 
     def post(self, url, **kwargs):
         self.urls.append(url)
         if url.endswith("/send-message"):
             return _StubResponse(self.app_status, "Sandbox is STARTING", self.app_headers)
+        if url.endswith("/run"):
+            if self.run_error:
+                raise self.run_error
+            return _StubResponse(self.run_status, "run")
         return _StubResponse(204, "ok")
 
     def get(self, *args, **kwargs):
@@ -1258,10 +1264,10 @@ class SendNudgeFallbackTests(unittest.TestCase):
         "session_api_key": "session-key",
     }
 
-    def _send(self, app_status, app_headers=None):
+    def _send(self, app_status, app_headers=None, run_status=204, run_error=None):
         original = MODULE.requests
         try:
-            fake = _NudgeRequests(app_status, app_headers)
+            fake = _NudgeRequests(app_status, app_headers, run_status, run_error)
             MODULE.requests = fake
             ok = MODULE.send_nudge(
                 "https://app.all-hands.dev",
@@ -1279,6 +1285,31 @@ class SendNudgeFallbackTests(unittest.TestCase):
         ok, urls = self._send(409)
         self.assertEqual(ok, MODULE.NUDGE_SENT)
         self.assertTrue(any(url.endswith("/events") for url in urls))
+
+    def test_client_error_with_runtime_falls_back(self):
+        # The runtime session key is an independent credential; a rejected app
+        # request can still be delivered through the runtime API.
+        ok, urls = self._send(400)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
+        self.assertTrue(any(url.endswith("/events") for url in urls))
+
+    def test_runtime_run_conflict_is_still_sent(self):
+        ok, urls = self._send(409, run_status=409)
+        self.assertEqual(ok, MODULE.NUDGE_SENT)
+        self.assertTrue(any(url.endswith("/run") for url in urls))
+
+    def test_runtime_run_server_error_is_transient(self):
+        ok, urls = self._send(409, run_status=503)
+        self.assertEqual(ok, MODULE.NUDGE_TRANSIENT)
+        self.assertTrue(any(url.endswith("/run") for url in urls))
+
+    def test_runtime_run_client_error_is_permanent(self):
+        ok, _ = self._send(409, run_status=400)
+        self.assertEqual(ok, MODULE.NUDGE_PERMANENT)
+
+    def test_runtime_run_network_error_is_transient(self):
+        ok, _ = self._send(409, run_error=RuntimeError("ReadTimeout"))
+        self.assertEqual(ok, MODULE.NUDGE_TRANSIENT)
 
     def test_success_does_not_call_the_runtime_api(self):
         original = MODULE.requests
