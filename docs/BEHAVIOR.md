@@ -135,6 +135,9 @@ conversation metadata update from resetting the idle clock when event history
 still records the last real activity.
 
 A nudge is sent only when idle reaches **`max(idle-timeout, min-nudge-interval)`**.
+In loop mode, after two unanswered nudges the next nudge uses a shorter, more
+direct text (`OPENHANDS_STALLED_NUDGE`, or a built-in default) instead of
+repeating the full ladder. Task mode keeps the normal task nudge.
 The script default is 900s / 900s, and the workflow sets the same values so a
 stopped conversation gets a new instruction by the next roughly 15-minute pass.
 Raise `OPENHANDS_MIN_NUDGE_INTERVAL` to reduce nudge frequency without changing
@@ -352,6 +355,7 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; excluded repositories are never managed |
 | `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore; prefer a secret, a repository variable is a fallback |
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
+| `OPENHANDS_STALLED_NUDGE` | built-in | override the shorter nudge used after two unanswered nudges in loop mode |
 | `OPENHANDS_NUDGE_MODE` | `loop` | `loop` (never stops) or `task` (`DONE` stops) |
 | `OPENHANDS_IDLE_TIMEOUT` | `900` | idle seconds before a nudge is considered |
 | `OPENHANDS_MIN_NUDGE_INTERVAL` | `900` | minimum seconds between nudges of the same conversation |

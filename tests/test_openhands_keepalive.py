@@ -1490,6 +1490,48 @@ class NudgeHygieneTests(unittest.TestCase):
         self.assertEqual(outcome, "nudged")
         self.assertEqual(len(calls), 1)
 
+    def test_nudge_after_two_unanswered_uses_stalled_text(self):
+        events = [
+            user_event(timestamp=f"2026-10-07T10:0{minute}:00Z")
+            for minute in (1, 2)
+        ]
+        outcome, calls = self._run(self._conversation(), events=events)
+        self.assertEqual(outcome, "nudged")
+        self.assertEqual(calls[0][3], MODULE.DEFAULT_NUDGE_STALLED)
+
+    def test_stalled_nudge_override_is_used(self):
+        events = [
+            user_event(timestamp=f"2026-10-07T10:0{minute}:00Z")
+            for minute in (1, 2)
+        ]
+        outcome, calls = self._run(
+            self._conversation(),
+            args=keepalive_args(stalled_nudge="custom stalled nudge"),
+            events=events,
+        )
+        self.assertEqual(outcome, "nudged")
+        self.assertEqual(calls[0][3], "custom stalled nudge")
+
+    def test_one_unanswered_nudge_uses_normal_text(self):
+        outcome, calls = self._run(
+            self._conversation(), events=[user_event()]
+        )
+        self.assertEqual(outcome, "nudged")
+        self.assertEqual(calls[0][3], "continue")
+
+    def test_task_mode_uses_normal_text_after_two_unanswered_nudges(self):
+        events = [
+            user_event(timestamp=f"2026-10-07T10:0{minute}:00Z")
+            for minute in (1, 2)
+        ]
+        outcome, calls = self._run(
+            self._conversation(),
+            args=keepalive_args(nudge_mode="task"),
+            events=events,
+        )
+        self.assertEqual(outcome, "nudged")
+        self.assertEqual(calls[0][3], "continue")
+
     def test_paused_resume_nudges_right_away_when_already_past_the_threshold(self):
         # Resume nollaa activity-aikaleiman, mutta conversation oli jo yli
         # idle-rajan: nudge lähtee samalla kierroksella.
