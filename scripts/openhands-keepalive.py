@@ -1168,7 +1168,7 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
         for attempt in range(poll_attempts):
             if budget_exhausted():
                 print("  start-task: run budget ylitetty -> lopetetaan odotus")
-                return None
+                return "budget-exhausted"
             time.sleep(5)
             r = requests.get(
                 f"{base_url}/api/v1/app-conversations/start-tasks",
@@ -1544,6 +1544,8 @@ def recover_repository_after_loss(
     replacement = start_conversation(
         base_url, headers, repository, args.nudge, args.dry_run
     )
+    if replacement == "budget-exhausted":
+        return "", "budget-exhausted"
     if replacement and replacement != "DRY-RUN":
         state["new_conversations"].add(replacement)
     return replacement or "", "sandbox-replaced" if replacement else "replacement-failed"
