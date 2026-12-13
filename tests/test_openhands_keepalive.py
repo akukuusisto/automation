@@ -2045,6 +2045,18 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertEqual(outcome, "resuming")
         self.assertEqual(calls, [])
 
+    def test_resume_wait_budget_exhaustion_is_not_in_progress(self):
+        original_budget = MODULE.budget_exhausted
+        try:
+            MODULE.budget_exhausted = lambda: True
+            outcome, calls = self._run(
+                self._args(resume_wait_seconds=0), ["PAUSED", "STARTING"]
+            )
+            self.assertEqual(outcome, "budget-exhausted")
+            self.assertEqual(calls, [])
+        finally:
+            MODULE.budget_exhausted = original_budget
+
     def test_failed_resume_reports_failure_without_nudging(self):
         outcome, calls = self._run(self._args(), ["PAUSED"], resume=False)
         self.assertEqual(outcome, "resume-failed")
