@@ -96,6 +96,7 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("https://run/1", proc.stdout)
+        self.assertIn("run_at=", proc.stdout)
         self.assertIn("status=completed", proc.stdout)
 
     def test_default_repository_is_used_without_github_repository(self):
@@ -288,6 +289,7 @@ class DeadmanCheckTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             text = summary.read_text(encoding="utf-8")
             self.assertIn("OpenHands keepalive dead-man", text)
+            self.assertIn("run_at=", text)
             self.assertIn("https://run/1", text)
 
     def test_step_summary_marks_a_stale_dispatch(self):
