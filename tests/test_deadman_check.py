@@ -28,7 +28,7 @@ def minutes_ago(minutes):
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
              repository=None, args_path=None, gh_exit=0, payload=None,
-             branch=None):
+             branch=None, summary_path=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
@@ -65,6 +65,7 @@ class DeadmanCheckTests(unittest.TestCase):
             env = dict(os.environ)
             env.pop("GITHUB_REPOSITORY", None)
             env.pop("DEADMAN_BRANCH", None)
+            env.pop("GITHUB_STEP_SUMMARY", None)
             env.update({
                 "PATH": tmp_dir + os.pathsep + env.get("PATH", ""),
                 "FAKE_RECORD": record,
@@ -79,6 +80,8 @@ class DeadmanCheckTests(unittest.TestCase):
                 env["GITHUB_REPOSITORY"] = repository
             if branch is not None:
                 env["DEADMAN_BRANCH"] = branch
+            if summary_path is not None:
+                env["GITHUB_STEP_SUMMARY"] = str(summary_path)
             return subprocess.run(
                 ["bash", str(SCRIPT)],
                 capture_output=True,
@@ -190,6 +193,34 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1)
         self.assertIn("epäonnistui", proc.stdout)
+
+    def test_step_summary_includes_the_run_link(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            summary = pathlib.Path(tmp_dir) / "summary.md"
+            proc = self._run(
+                "|".join(
+                    [minutes_ago(5), "completed", "success", "https://run/1"]
+                ),
+                summary_path=summary,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("OpenHands keepalive dead-man", text)
+            self.assertIn("https://run/1", text)
+
+    def test_step_summary_marks_a_stale_dispatch(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            summary = pathlib.Path(tmp_dir) / "summary.md"
+            proc = self._run(
+                "|".join(
+                    [minutes_ago(60), "completed", "success", "https://run/1"]
+                ),
+                summary_path=summary,
+            )
+            self.assertEqual(proc.returncode, 1)
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("At risk", text)
+            self.assertIn("https://run/1", text)
 
     def test_stale_run_fails(self):
         proc = self._run(

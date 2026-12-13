@@ -2,6 +2,12 @@
 # Fail when the newest keepalive workflow_dispatch run is unsuccessful or stale.
 set -euo pipefail
 
+summary_file="${GITHUB_STEP_SUMMARY:-}"
+write_summary() {
+  [ -n "$summary_file" ] || return 0
+  printf '%s\n' "$@" >> "$summary_file"
+}
+
 max_age="${MAX_AGE_MINUTES:-45}"
 case "$max_age" in
   ''|0|*[!0-9]*)
@@ -41,14 +47,18 @@ if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
 fi
 now_epoch="$(date -u +%s)"
 age_minutes=$(( (now_epoch - latest_epoch) / 60 ))
-echo "Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; repo=${repo}; branch=${branch}; run=${run_url}."
+info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; repo=${repo}; branch=${branch}; run=${run_url}."
+echo "$info"
+write_summary "### OpenHands keepalive dead-man" "" "- ${info}"
 
 if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
   echo "::error::Viimeisin keepalive-ajo epäonnistui. Tarkista Actions-yhteenveto: ${run_url}"
+  write_summary "" "**At risk:** latest keepalive run failed." "- ${run_url}"
   exit 1
 fi
 
 if [ "$age_minutes" -gt "$max_age" ]; then
   echo "::error::Keepalive-dispatch ei ole tuottanut tuoretta ajoa ${max_age} minuuttiin. Tarkista ulkoinen ajastus ja Actions-ajot: ${run_url}"
+  write_summary "" "**At risk:** keepalive dispatch is stale (max ${max_age} min)." "- ${info}"
   exit 1
 fi
