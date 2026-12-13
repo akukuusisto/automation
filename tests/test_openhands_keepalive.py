@@ -54,6 +54,12 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_zero_discover_max_pages_is_rejected(self):
         self._run_main_with_env(OPENHANDS_DISCOVER_MAX_PAGES="0")
 
+    def test_zero_poll_interval_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_POLL_INTERVAL="0")
+
+    def test_negative_run_budget_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_RUN_BUDGET_SECONDS="-1")
+
 
 class FairRepositoryOrderTests(unittest.TestCase):
     def test_run_number_rotates_priority_without_changing_members(self):

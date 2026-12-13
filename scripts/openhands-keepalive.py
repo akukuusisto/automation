@@ -2003,6 +2003,12 @@ def main():
     if getattr(args, "discover_max_pages", 100) <= 0:
         print("--discover-max-pages pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
+    if getattr(args, "interval", 120) <= 0:
+        print("--interval pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
+    if getattr(args, "run_budget", 0) < 0:
+        print("--run-budget ei voi olla negatiivinen", file=sys.stderr)
+        sys.exit(2)
     retry_alert_after = getattr(args, "retry_alert_after", 4)
     if retry_alert_after <= 0:
         print("--retry-alert-after pit\u00e4\u00e4 olla > 0", file=sys.stderr)

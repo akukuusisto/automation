@@ -357,7 +357,8 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_RESUME_COOLDOWN` | `900` | how often a `PAUSED` resume may be retried |
 | `OPENHANDS_RESUME_WAIT_SECONDS` | `90` | how long to wait for a resumed sandbox to reach `RUNNING` |
 | `OPENHANDS_RESUME_POLL_INTERVAL` | `5` | poll interval while waiting for `RUNNING` |
-| `OPENHANDS_RUN_BUDGET_SECONDS` | `780` | wall-clock budget for one `--once` run (`0` disables) |
+| `OPENHANDS_RUN_BUDGET_SECONDS` | `780` | wall-clock budget for one `--once` run (`0` disables; negative is rejected) |
+| `OPENHANDS_POLL_INTERVAL` | `120` | seconds between passes in continuous mode; must be greater than zero |
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |
 | `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
 | `OPENHANDS_RETRY_ALERT_AFTER` | `4` | consecutive transient retries before the outcome becomes at risk |
