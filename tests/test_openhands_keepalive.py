@@ -1948,6 +1948,59 @@ class ResumeRecoveryTests(unittest.TestCase):
             MODULE.time.sleep = original_sleep
         self.assertTrue(ready)
 
+    def test_wait_retries_a_transient_error(self):
+        original_get = MODULE.get_conversation
+        original_sleep = MODULE.time.sleep
+        calls = []
+
+        def flaky(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise MODULE.requests.ConnectionError("blip")
+            return self._conversation("RUNNING")
+
+        try:
+            MODULE.get_conversation = flaky
+            MODULE.time.sleep = lambda *a: None
+            ready = MODULE.wait_for_resumed_sandbox(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "sandbox-1",
+                timeout=5,
+            )
+        finally:
+            MODULE.get_conversation = original_get
+            MODULE.time.sleep = original_sleep
+        self.assertTrue(ready)
+        self.assertEqual(len(calls), 2)
+
+    def test_wait_stops_on_a_permanent_error(self):
+        original_get = MODULE.get_conversation
+        original_sleep = MODULE.time.sleep
+        calls = []
+
+        def unauthorized(*args, **kwargs):
+            calls.append(1)
+            response = type("Response", (), {"status_code": 401})()
+            raise MODULE.requests.HTTPError("unauthorized", response=response)
+
+        try:
+            MODULE.get_conversation = unauthorized
+            MODULE.time.sleep = lambda *a: None
+            ready = MODULE.wait_for_resumed_sandbox(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "sandbox-1",
+                timeout=5,
+            )
+        finally:
+            MODULE.get_conversation = original_get
+            MODULE.time.sleep = original_sleep
+        self.assertFalse(ready)
+        self.assertEqual(len(calls), 1)
+
 
 class RetryStreakTests(unittest.TestCase):
     def test_streak_increments_only_for_the_same_retry(self):

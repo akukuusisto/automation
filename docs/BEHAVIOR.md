@@ -179,6 +179,9 @@ ready. Therefore:
   `wait_for_resumed_sandbox`), otherwise `send-message` would answer 409. This
   applies both to the canonical conversation and to a recovery path that resumes
   an older one;
+- a transient poll error (network, `408`, `429`, or retryable `5xx`) is retried
+  until the wait deadline; a permanent error (`401`, `403`, other `4xx`) ends the
+  wait instead of consuming the whole timeout;
 - once the sandbox is confirmed `RUNNING`, a conversation that was **already past
   the idle threshold** is nudged in the same pass, reported as
   `resumed->nudged`. This matters because resuming resets the activity timestamp:
