@@ -2233,6 +2233,12 @@ class RetryStreakTests(unittest.TestCase):
         )
         self.assertEqual(streaks, {key: {"outcome": "nudge-retry", "count": 3}})
 
+    def test_empty_run_keeps_all_streaks(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.prune_retry_streaks(streaks, [])
+        self.assertEqual(streaks, {key: {"outcome": "nudge-retry", "count": 3}})
+
     def test_state_file_round_trip(self):
         streaks = {
             MODULE.retry_state_key("conv"): {

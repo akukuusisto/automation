@@ -590,6 +590,8 @@ def prune_retry_streaks(streaks, results):
     Keeping every streak then avoids resetting escalation for repositories
     that the next run will check again.
     """
+    if not results:
+        return
     if any(final_outcome(outcome) == "budget-exhausted" for _, _, outcome in results):
         return
     current = {
