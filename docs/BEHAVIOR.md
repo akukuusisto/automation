@@ -77,9 +77,12 @@ outcome clears the counter, and a dry run never changes it. A run that exhausts
 its budget keeps every counter: the skipped repositories were not checked, so
 their escalation must not reset. A run that checks no conversations at all
 (discovery failure or an empty fleet) also keeps every counter. A partial
-discovery listing does the same: if a page fails, pagination hits its page
-limit, or the run does not discover at all, repositories missing from the
-listing were not checked and their streaks are preserved.
+discovery listing does the same: if a page still fails after transient retries,
+pagination hits its page limit, or the run does not discover at all,
+repositories missing from the listing were not checked and their streaks are
+preserved. Transient discovery failures (408, 429, 5xx and network errors) are
+retried up to three times, honouring `Retry-After`; a permanent error or an
+exhausted run budget falls back to the partial listing immediately.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and
