@@ -289,7 +289,7 @@ class RepositorySelectionTests(unittest.TestCase):
 
         def collect_groups(*_args, excluded_repositories=None, **_kwargs):
             excluded_repositories.add("example-org/skip-this-repo")
-            return {}
+            return {}, True
 
         with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
             with patch.object(MODULE, "parse_args", return_value=args):
@@ -324,7 +324,7 @@ class RepositorySelectionTests(unittest.TestCase):
 
         def collect_groups(*_args, excluded_probe_ids=None, **_kwargs):
             excluded_probe_ids.add("probe")
-            return {}
+            return {}, True
 
         with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
             with patch.object(MODULE, "parse_args", return_value=args):
@@ -1185,6 +1185,22 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         finally:
             MODULE.requests = original
         self.assertEqual([item["id"] for item in items], ["keep-1"])
+        self.assertFalse(items.complete)
+
+    def test_complete_listing_is_marked_complete(self):
+        original = MODULE.requests
+        try:
+            MODULE.requests = _FailingPageRequests(
+                {"items": [{"id": "one", "selected_repository": "org/one"}]},
+                fail_on_call=99,
+            )
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual([item["id"] for item in items], ["one"])
+        self.assertTrue(items.complete)
 
     def test_discovery_stops_when_budget_is_exhausted(self):
         original = MODULE.requests
@@ -1197,6 +1213,7 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         finally:
             MODULE.requests = original
         self.assertEqual(items, [])
+        self.assertFalse(items.complete)
 
 
 class BudgetTests(unittest.TestCase):
@@ -2230,6 +2247,22 @@ class ResumeRecoveryTests(unittest.TestCase):
 
 
 class RetryStreakTests(unittest.TestCase):
+    def test_incomplete_discovery_keeps_all_streaks(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.prune_retry_streaks(
+            streaks, [("org/one", "other", "nudged")], complete=False
+        )
+        self.assertEqual(streaks, {key: {"outcome": "nudge-retry", "count": 3}})
+
+    def test_complete_discovery_prunes_unseen_streaks(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.prune_retry_streaks(
+            streaks, [("org/one", "other", "nudged")], complete=True
+        )
+        self.assertEqual(streaks, {})
+
     def test_streak_increments_only_for_the_same_retry(self):
         key = MODULE.retry_state_key("conv")
         streaks = {}
