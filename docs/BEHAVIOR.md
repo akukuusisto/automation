@@ -87,7 +87,9 @@ incomplete discovery listing is recorded as `discovery-incomplete`, which is
 at risk, so `OPENHANDS_FAIL_ON_RISK=true` cannot report a green run when some
 repositories were never checked. Conversation lookups also retry transient
 statuses and network errors up to three times before they become
-`http-error` or `net-error`.
+`http-error` or `net-error`. A non-positive `OPENHANDS_DISCOVER_LIMIT` or
+`OPENHANDS_DISCOVER_MAX_PAGES` is rejected with exit code 2 instead of
+producing an empty listing that looks complete.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and
@@ -361,6 +363,8 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_TITLE_SYNC` | `true` | keep conversation titles starting with the repository name |
 | `OPENHANDS_VERBOSE` | `false` | local only: disable redaction |
 | `OPENHANDS_AUTO_DISCOVER` | `false` | discover conversations instead of using seeds |
+| `OPENHANDS_DISCOVER_LIMIT` | `50` | conversations requested per discovery page; must be greater than zero |
+| `OPENHANDS_DISCOVER_MAX_PAGES` | `100` | maximum discovery pages per run; must be greater than zero |
 
 Secrets are configured in repository settings, never in this file.
 

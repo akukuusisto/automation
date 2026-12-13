@@ -1,6 +1,8 @@
 import importlib.util
 import json
+import os
 import pathlib
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -34,6 +36,23 @@ class FakeRequests:
         if self.error:
             raise self.error
         return FakeResponse(self.payload)
+
+
+class ArgumentValidationTests(unittest.TestCase):
+    def _run_main_with_env(self, **overrides):
+        env = {"OPENHANDS_API_KEY": "test-key"}
+        env.update(overrides)
+        with patch.dict(os.environ, env, clear=False):
+            with patch.object(sys, "argv", ["keepalive", "--once"]):
+                with self.assertRaises(SystemExit) as raised:
+                    MODULE.main()
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_zero_discover_limit_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_DISCOVER_LIMIT="0")
+
+    def test_zero_discover_max_pages_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_DISCOVER_MAX_PAGES="0")
 
 
 class FairRepositoryOrderTests(unittest.TestCase):
