@@ -24,11 +24,16 @@ def minutes_ago(minutes):
 
 
 class DeadmanCheckTests(unittest.TestCase):
-    def _run(self, record, max_age="45"):
+    def _run(self, record, max_age="45", required_branch=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
-                '#!/usr/bin/env bash\nprintf "%s\\n" "$FAKE_RECORD"\n',
+                '#!/usr/bin/env bash\n'
+                'if [ -n "$FAKE_REQUIRED_BRANCH" ] && '
+                '[[ " $* " != *" --branch $FAKE_REQUIRED_BRANCH "* ]]; then\n'
+                '  exit 0\n'
+                'fi\n'
+                'printf "%s\\n" "$FAKE_RECORD"\n',
                 encoding="utf-8",
             )
             fake_gh.chmod(0o755)
@@ -36,6 +41,7 @@ class DeadmanCheckTests(unittest.TestCase):
             env.update({
                 "PATH": tmp_dir + os.pathsep + env.get("PATH", ""),
                 "FAKE_RECORD": record,
+                "FAKE_REQUIRED_BRANCH": required_branch or "",
                 "MAX_AGE_MINUTES": max_age,
             })
             return subprocess.run(
@@ -52,6 +58,13 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("status=completed", proc.stdout)
+
+    def test_only_main_branch_dispatches_count(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "success", "https://run/1"]),
+            required_branch="main",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_in_progress_run_is_not_a_failure(self):
         proc = self._run(
