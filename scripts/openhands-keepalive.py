@@ -1369,6 +1369,9 @@ def check_conversation(base_url, headers, conv_id, args, state):
                     timeout=args.resume_wait_seconds,
                     interval=args.resume_poll_interval,
                 ):
+                    if budget_exhausted():
+                        print("  Resume wait: run budget ylitetty")
+                        return "budget-exhausted"
                     print(
                         "  Sandbox ei ehtinyt RUNNING-tilaan -> "
                         "odotetaan seuraavaa keepalive-kierrosta"
