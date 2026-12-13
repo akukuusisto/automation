@@ -1408,9 +1408,13 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
                 return NUDGE_TRANSIENT
             return NUDGE_PERMANENT
         print(f"  runtime events -> HTTP {r.status_code}")
+        if r.status_code in GONE_STATUSES:
+            raise ConversationNotFound(conversation_id)
         if r.status_code == 409 or r.status_code in TRANSIENT_STATUSES:
             return NUDGE_TRANSIENT
         return NUDGE_PERMANENT
+    except ConversationNotFound:
+        raise
     except Exception as exc:
         print(f"  runtime fallback virhe: {safe_error_label(exc)}")
         return NUDGE_TRANSIENT
