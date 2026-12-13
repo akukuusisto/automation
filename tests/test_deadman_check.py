@@ -92,6 +92,7 @@ class DeadmanCheckTests(unittest.TestCase):
             "|".join([minutes_ago(5), "completed", "success", "https://run/1"])
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("https://run/1", proc.stdout)
         self.assertIn("status=completed", proc.stdout)
 
     def test_default_repository_is_used_without_github_repository(self):
@@ -196,6 +197,7 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1)
         self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
+        self.assertIn("https://run/1", proc.stdout)
 
     def test_gh_failure_is_reported(self):
         proc = self._run("", gh_exit=1)

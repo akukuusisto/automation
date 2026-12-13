@@ -273,8 +273,10 @@ ready. Therefore:
   default branch; the script falls back to `main`). It falls back to
   `akukuusisto/automation` for the repository, so a fork can validate its own
   dispatch. The check itself is `scripts/check-deadman.sh`, covered by
-  `tests/test_deadman_check.py`. A failed `gh` query or a malformed run record
-  produces an explicit `::error::` message instead of a bare shell error.
+  `tests/test_deadman_check.py`. The log line names the repository, branch, and
+  run URL, so an alert links to the run it describes. A failed `gh` query or a
+  malformed run record produces an explicit `::error::` message instead of a
+  bare shell error.
   Because the dead-man also relies on GitHub's schedule, cron-job.org should
   additionally alert when a dispatch fails.
 - `OPENHANDS_RUN_BUDGET_SECONDS` bounds a `--once` run. Discovery pagination,
