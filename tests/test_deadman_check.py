@@ -1,0 +1,96 @@
+"""Tests for scripts/check-deadman.sh.
+
+The workflow runs the script against the GitHub CLI. These tests replace `gh`
+with a shim that prints a controlled run record, so the failure rules are
+exercised without network access or a real Actions run.
+"""
+
+import datetime
+import os
+import pathlib
+import subprocess
+import tempfile
+import unittest
+
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "check-deadman.sh"
+
+
+def minutes_ago(minutes):
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
+        minutes=minutes
+    )
+    return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+class DeadmanCheckTests(unittest.TestCase):
+    def _run(self, record, max_age="45"):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            fake_gh = pathlib.Path(tmp_dir) / "gh"
+            fake_gh.write_text(
+                '#!/usr/bin/env bash\nprintf "%s\\n" "$FAKE_RECORD"\n',
+                encoding="utf-8",
+            )
+            fake_gh.chmod(0o755)
+            env = dict(os.environ)
+            env.update({
+                "PATH": tmp_dir + os.pathsep + env.get("PATH", ""),
+                "FAKE_RECORD": record,
+                "MAX_AGE_MINUTES": max_age,
+            })
+            return subprocess.run(
+                ["bash", str(SCRIPT)],
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=30,
+            )
+
+    def test_fresh_success_passes(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "success", "https://run/1"])
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("status=completed", proc.stdout)
+
+    def test_in_progress_run_is_not_a_failure(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "in_progress", "", "https://run/1"])
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("conclusion=pending", proc.stdout)
+
+    def test_failed_completed_run_fails(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "failure", "https://run/1"])
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("epäonnistui", proc.stdout)
+
+    def test_stale_run_fails(self):
+        proc = self._run(
+            "|".join([minutes_ago(60), "completed", "success", "https://run/1"])
+        )
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
+
+    def test_missing_run_fails(self):
+        proc = self._run("")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Yhtään", proc.stdout)
+
+    def test_invalid_max_age_fails(self):
+        for value in ("abc", "0"):
+            with self.subTest(value=value):
+                proc = self._run(
+                    "|".join(
+                        [minutes_ago(5), "completed", "success", "https://run/1"]
+                    ),
+                    max_age=value,
+                )
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn("positive integer", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
