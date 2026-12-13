@@ -655,11 +655,12 @@ def prune_retry_streaks(streaks, results, complete=True):
             del streaks[state_key]
 
 
-def prune_resume_times(resume_times, results, complete=True):
+def prune_resume_times(resume_times, results, complete=True, keep=None):
     """Drop resume timestamps for conversations that are no longer checked."""
     current = _checked_state_keys(results, complete)
     if current is None:
         return
+    current.update(keep or ())
     for state_key in list(resume_times):
         if state_key not in current:
             del resume_times[state_key]
@@ -1617,7 +1618,16 @@ def recover_repository_after_loss(
             # Without this wait OpenHands can return 409 while the sandbox is
             # still starting, causing a false recovery failure.
             sandbox_id = candidate.get("sandbox_id") or ""
-            if try_resume(base_url, headers, sandbox_id, args.dry_run) != RESUME_OK:
+            resume_key = retry_state_key(cid)
+            last_resume = state["last_resume"].get(resume_key, 0.0)
+            if time.time() - last_resume < getattr(args, "resume_cooldown", 0):
+                print("  fallback: resume cooldown -> ohitetaan")
+                state.setdefault("resume_keep", set()).add(resume_key)
+                continue
+            resumed = try_resume(base_url, headers, sandbox_id, args.dry_run)
+            state["last_resume"][resume_key] = time.time()
+            state.setdefault("resume_keep", set()).add(resume_key)
+            if resumed != RESUME_OK:
                 continue
             if not args.dry_run:
                 wait_status = wait_for_resumed_sandbox(
@@ -1855,6 +1865,7 @@ def main():
         "nudges": {},
         "last_resume": last_resume,
         "new_conversations": set(),
+        "resume_keep": set(),
     }
     seed_ids = resolve_conversation_ids(args)
     skip_ids = resolve_skip_ids()
@@ -1958,7 +1969,12 @@ def main():
             results.append(("", "", "state-error"))
         results = escalate_stuck_retries(results, retry_streaks, retry_alert_after)
         prune_retry_streaks(retry_streaks, results, fleet_complete)
-        prune_resume_times(state["last_resume"], results, fleet_complete)
+        prune_resume_times(
+            state["last_resume"],
+            results,
+            fleet_complete,
+            state.get("resume_keep"),
+        )
         save_state(state_file, retry_streaks, state["last_resume"])
 
     if args.once:

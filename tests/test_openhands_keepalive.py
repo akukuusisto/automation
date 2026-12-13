@@ -679,6 +679,85 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.wait_for_resumed_sandbox = original_wait
             MODULE.check_conversation = original_check
 
+    def test_fallback_resume_respects_cooldown(self):
+        original_resume = MODULE.try_resume
+        original_recent = MODULE.has_recent_start_task
+        try:
+            calls = []
+            MODULE.try_resume = (
+                lambda *args: calls.append("resume") or MODULE.RESUME_OK
+            )
+            MODULE.has_recent_start_task = lambda *args, **kwargs: True
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                dry_run=False,
+                discover_limit=50,
+                nudge="continue",
+                resume_cooldown=900,
+                resume_wait_seconds=90,
+                resume_poll_interval=5,
+            )
+            key = MODULE.retry_state_key("older")
+            state = {
+                "nudges": {},
+                "last_resume": {key: MODULE.time.time() - 10},
+                "new_conversations": set(),
+            }
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "older", "sandbox_status": "PAUSED", "sandbox_id": "sandbox-older"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev", {}, "akukuusisto/battleweave",
+                candidates, args, state,
+            )
+
+            self.assertEqual((cid, outcome), ("", "replacement-start-skipped"))
+            self.assertEqual(calls, [])
+            self.assertIn(key, state["resume_keep"])
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.has_recent_start_task = original_recent
+
+    def test_fallback_resume_records_cooldown_after_transient_failure(self):
+        original_resume = MODULE.try_resume
+        original_recent = MODULE.has_recent_start_task
+        try:
+            calls = []
+            MODULE.try_resume = (
+                lambda *args: calls.append("resume") or MODULE.RESUME_TRANSIENT
+            )
+            MODULE.has_recent_start_task = lambda *args, **kwargs: True
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                dry_run=False,
+                discover_limit=50,
+                nudge="continue",
+                resume_cooldown=900,
+                resume_wait_seconds=90,
+                resume_poll_interval=5,
+            )
+            key = MODULE.retry_state_key("older")
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "older", "sandbox_status": "PAUSED", "sandbox_id": "sandbox-older"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev", {}, "akukuusisto/battleweave",
+                candidates, args, state,
+            )
+
+            self.assertEqual((cid, outcome), ("", "replacement-start-skipped"))
+            self.assertEqual(calls, ["resume"])
+            self.assertGreater(state["last_resume"][key], 0)
+            self.assertIn(key, state["resume_keep"])
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.has_recent_start_task = original_recent
+
     def test_recovery_stops_when_run_budget_is_exhausted(self):
         original_budget = MODULE.budget_exhausted
         original_start = MODULE.start_conversation
@@ -2418,6 +2497,17 @@ class RetryStreakTests(unittest.TestCase):
             resume_times, [("org/repo", "current", "resumed")]
         )
         self.assertEqual(resume_times, {current_key: 2.0})
+
+    def test_prune_resume_times_keeps_explicit_keys(self):
+        old_key = MODULE.retry_state_key("fallback")
+        current_key = MODULE.retry_state_key("current")
+        resume_times = {old_key: 1.0, current_key: 2.0}
+        MODULE.prune_resume_times(
+            resume_times,
+            [("org/repo", "current", "running")],
+            keep={old_key},
+        )
+        self.assertEqual(resume_times, {old_key: 1.0, current_key: 2.0})
 
     def test_budget_and_incomplete_runs_keep_resume_times(self):
         key = MODULE.retry_state_key("conv")
