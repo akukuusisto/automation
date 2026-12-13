@@ -3323,6 +3323,19 @@ class RetryStreakTests(unittest.TestCase):
             MODULE.final_outcome(escalated[0][2]), MODULE.AT_RISK_OUTCOMES
         )
 
+    def test_repeated_resuming_escalates_to_a_recoverable_risk(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "resuming", "count": 3}}
+        results = [("org/repo", "conv", "resuming")]
+        escalated = MODULE.escalate_stuck_retries(results, streaks, 3)
+        self.assertEqual(escalated, [("org/repo", "conv", "resuming-stuck")])
+        self.assertIn(
+            MODULE.final_outcome(escalated[0][2]), MODULE.AT_RISK_OUTCOMES
+        )
+        self.assertIn(
+            MODULE.final_outcome(escalated[0][2]), MODULE.RECOVERY_OUTCOMES
+        )
+
     def test_threshold_keeps_an_early_retry_in_progress(self):
         key = MODULE.retry_state_key("conv")
         streaks = {key: {"outcome": "nudge-retry", "count": 2}}

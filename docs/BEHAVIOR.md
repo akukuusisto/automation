@@ -339,13 +339,15 @@ sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
   `net-error`, `error`, `sandbox-missing`, `not-found`, `budget-exhausted`,
-  `state-error`, `discovery-incomplete`.
+  `state-error`, `discovery-incomplete`, `starting-stuck`, `resuming-stuck`,
+  `not-running`, `resume-failed`, `replacement-start-skipped`.
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
 - **In progress** — `starting`, `resuming`, `nudge-retry`, `resume-retry`. These
   are expected transient states that the next pass resolves; they are visible in
-  the summary but do not fail the run.
+  the summary but do not fail the run. Four consecutive `resuming` outcomes
+  escalate to `resuming-stuck`, which is at risk and triggers recovery.
 
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
