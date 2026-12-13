@@ -295,7 +295,9 @@ ready. Therefore:
    conversation instead of leaving the repository dead. The status was
    observed in production: a conversation kept reporting `sandbox=ERROR` while
    `send-message` answered `410` on every run.
-5. If the runtime `/events` call succeeds but `/run` fails, the nudge was stored
+5. A 404/410 from runtime `/events` also means the conversation is gone and is
+   reported as `not-found`, so recovery replaces it.
+6. If the runtime `/events` call succeeds but `/run` fails, the nudge was stored
    but not started. A `409` means a run is already in progress, so it counts as
    sent; other `4xx` statuses are permanent, and `5xx` or network errors are
    transient and retried on the next pass.

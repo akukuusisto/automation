@@ -2400,11 +2400,15 @@ class _StubResponse:
 class _NudgeRequests:
     """app send-message -> app_status, runtime /events ja /run -> 204."""
 
-    def __init__(self, app_status, app_headers=None, run_status=204, run_error=None):
+    def __init__(
+        self, app_status, app_headers=None, run_status=204, run_error=None,
+        events_status=204,
+    ):
         self.app_status = app_status
         self.app_headers = app_headers or {}
         self.run_status = run_status
         self.run_error = run_error
+        self.events_status = events_status
         self.urls = []
 
     def post(self, url, **kwargs):
@@ -2415,7 +2419,7 @@ class _NudgeRequests:
             if self.run_error:
                 raise self.run_error
             return _StubResponse(self.run_status, "run")
-        return _StubResponse(204, "ok")
+        return _StubResponse(self.events_status, "events")
 
     def get(self, *args, **kwargs):
         return _StubResponse(200, "{}")
@@ -2753,6 +2757,27 @@ class ArchivedConversationTests(unittest.TestCase):
 
     def test_deleted_conversation_is_reported_as_gone(self):
         self._send_with(404)
+
+    def test_runtime_events_gone_is_reported_as_gone(self):
+        original = MODULE.requests
+        fake = _NudgeRequests(500, events_status=410)
+        MODULE.requests = fake
+        conversation = dict(self.conversation)
+        conversation["conversation_url"] = "https://runtime.example/api"
+        conversation["session_api_key"] = "session-key"
+        try:
+            with self.assertRaises(MODULE.ConversationNotFound):
+                MODULE.send_nudge(
+                    "https://app.all-hands.dev",
+                    {},
+                    "conversation-1",
+                    "text",
+                    False,
+                    conversation,
+                )
+        finally:
+            MODULE.requests = original
+        self.assertFalse(any(url.endswith("/run") for url in fake.urls))
 
     def test_a_starting_sandbox_falls_back_to_runtime(self):
         # 409 ei ole menetetty conversation: nudgea yritet\u00e4\u00e4n runtime-API:n kautta.
