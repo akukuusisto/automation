@@ -25,6 +25,13 @@ def minutes_ago(minutes):
     return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def fractional_minutes_ago(minutes):
+    moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
+        minutes=minutes
+    )
+    return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
              repository=None, args_path=None, gh_exit=0, payload=None,
@@ -343,6 +350,14 @@ class DeadmanCheckTests(unittest.TestCase):
         proc = self._run("|||")
         self.assertEqual(proc.returncode, 1)
         self.assertIn("puutteellisen ajon tiedot", proc.stdout)
+
+    def test_fractional_seconds_timestamp_is_accepted(self):
+        proc = self._run(
+            "|".join(
+                [fractional_minutes_ago(5), "completed", "success", "https://run/1"]
+            )
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_invalid_run_timestamp_is_reported(self):
         proc = self._run("not-a-date|completed|success|https://run/1")
