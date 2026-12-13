@@ -24,7 +24,8 @@ def minutes_ago(minutes):
 
 
 class DeadmanCheckTests(unittest.TestCase):
-    def _run(self, record, max_age="45", required_branch=None):
+    def _run(self, record, max_age="45", required_branch=None, required_repo=None,
+             repository=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
@@ -33,17 +34,25 @@ class DeadmanCheckTests(unittest.TestCase):
                 '[[ " $* " != *" --branch $FAKE_REQUIRED_BRANCH "* ]]; then\n'
                 '  exit 0\n'
                 'fi\n'
+                'if [ -n "$FAKE_REQUIRED_REPO" ] && '
+                '[[ " $* " != *" --repo $FAKE_REQUIRED_REPO "* ]]; then\n'
+                '  exit 0\n'
+                'fi\n'
                 'printf "%s\\n" "$FAKE_RECORD"\n',
                 encoding="utf-8",
             )
             fake_gh.chmod(0o755)
             env = dict(os.environ)
+            env.pop("GITHUB_REPOSITORY", None)
             env.update({
                 "PATH": tmp_dir + os.pathsep + env.get("PATH", ""),
                 "FAKE_RECORD": record,
                 "FAKE_REQUIRED_BRANCH": required_branch or "",
+                "FAKE_REQUIRED_REPO": required_repo or "",
                 "MAX_AGE_MINUTES": max_age,
             })
+            if repository is not None:
+                env["GITHUB_REPOSITORY"] = repository
             return subprocess.run(
                 ["bash", str(SCRIPT)],
                 capture_output=True,
@@ -58,6 +67,21 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("status=completed", proc.stdout)
+
+    def test_default_repository_is_used_without_github_repository(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "success", "https://run/1"]),
+            required_repo="akukuusisto/automation",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_github_repository_override_is_used(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "success", "https://run/1"]),
+            required_repo="acme/fork",
+            repository="acme/fork",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 
     def test_only_main_branch_dispatches_count(self):
         proc = self._run(
