@@ -1786,6 +1786,74 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         rows = summary.call_args.args[0]
         self.assertIn(("", "", "discovery-incomplete"), rows)
 
+    def test_main_fails_when_state_cannot_be_saved(self):
+        from types import SimpleNamespace
+
+        args = SimpleNamespace(
+            once=True,
+            run_budget=0,
+            base_url="https://app.all-hands.dev",
+            idle_timeout=900,
+            min_nudge_interval=900,
+            max_stalled_nudges=4,
+            retry_alert_after=4,
+            state_file="state.json",
+            dry_run=False,
+            discover=False,
+            discover_limit=50,
+            discover_max_pages=100,
+            fail_on_attention=False,
+            fail_on_risk=True,
+            nudge_mode="loop",
+            verbose=False,
+        )
+        conversation = {
+            "id": "conversation-1",
+            "selected_repository": "org/one",
+            "created_at": "2026-10-14T08:00:00Z",
+            "sandbox_status": "RUNNING",
+        }
+        with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
+            with patch.object(MODULE, "parse_args", return_value=args):
+                with patch.object(MODULE, "resolve_conversation_ids", return_value=[]):
+                    with patch.object(MODULE, "resolve_skip_ids", return_value=set()):
+                        with patch.object(
+                            MODULE, "resolve_skip_repositories", return_value=set()
+                        ):
+                            with patch.object(
+                                MODULE, "resolve_skip_title_prefixes", return_value=()
+                            ):
+                                with patch.object(
+                                    MODULE,
+                                    "collect_conversation_groups",
+                                    return_value=({"org/one": [conversation]}, True),
+                                ):
+                                    with patch.object(
+                                        MODULE,
+                                        "check_conversation",
+                                        return_value="running",
+                                    ):
+                                        with patch.object(
+                                            MODULE,
+                                            "load_state",
+                                            return_value=({}, {}),
+                                        ):
+                                            with patch.object(
+                                                MODULE,
+                                                "save_state",
+                                                return_value="OSError",
+                                            ):
+                                                with patch.object(
+                                                    MODULE, "write_step_summary"
+                                                ) as summary:
+                                                    with self.assertRaises(
+                                                        SystemExit
+                                                    ) as raised:
+                                                        MODULE.main()
+        self.assertEqual(raised.exception.code, 4)
+        rows = summary.call_args.args[0]
+        self.assertIn(("", "", "state-error"), rows)
+
     def test_discovery_stops_when_budget_is_exhausted(self):
         original = MODULE.requests
         try:
@@ -2970,6 +3038,13 @@ class RetryStreakTests(unittest.TestCase):
             path = str(pathlib.Path(tmp_dir) / "state.json")
             MODULE.save_state(path, streaks, {})
             self.assertEqual(MODULE.load_state(path), (streaks, {}))
+
+    def test_state_save_failure_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            path.mkdir()
+            error = MODULE.save_state(str(path), {}, {})
+        self.assertTrue(error)
 
     def test_state_round_trip_keeps_resume_times(self):
         key = MODULE.retry_state_key("conv")
