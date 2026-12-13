@@ -963,6 +963,9 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
     deadline = time.time() + timeout
     attempt = 0
     while True:
+        if budget_exhausted():
+            print("  resume wait: run budget ylitetty")
+            return False
         attempt += 1
         try:
             conversation = get_conversation(base_url, headers, conversation_id)
@@ -974,7 +977,7 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
             status = getattr(getattr(exc, "response", None), "status_code", None)
             if status is not None and status != 409 and status not in TRANSIENT_STATUSES:
                 return False
-            if time.time() >= deadline:
+            if time.time() >= deadline or budget_exhausted():
                 return False
             time.sleep(min(interval, max(1, deadline - time.time())))
             continue
@@ -984,6 +987,9 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
         if sandbox_status == "RUNNING":
             return True
         if sandbox_status in ("MISSING", "ERROR"):
+            return False
+        if budget_exhausted():
+            print("  resume wait: run budget ylitetty")
             return False
         if time.time() >= deadline:
             print(f"  resume wait timeout after {timeout}s (sandbox={sandbox_status})")
