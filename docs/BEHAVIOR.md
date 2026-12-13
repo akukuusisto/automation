@@ -275,6 +275,9 @@ Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
 repository outcome is unresolved. A successfully recovered outcome such as
 `sandbox-missing->running` is shown under Recovered and does not fail the run.
+Recovered lists only chains that end in a healthy outcome (`nudged`, `done`,
+`running`, or `sandbox-replaced`); chains that end in progress or needing a
+human stay in their own sections.
 
 ## Public repository
 

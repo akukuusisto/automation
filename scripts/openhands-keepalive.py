@@ -66,6 +66,9 @@ NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # yritetään uudelleen seuraavalla kierroksella.
 IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry", "resume-retry"}
 RETRY_OUTCOMES = {"nudge-retry", "resume-retry"}
+# Vain nämä lopputilat tarkoittavat että ketju ("stalled->...") todella palasi
+# terveeksi. In progress- ja needs human -ketjut eivät ole "Recovered".
+RECOVERED_OUTCOMES = {"nudged", "dry-nudge", "done", "running", "sandbox-replaced"}
 AT_RISK_OUTCOMES = {
     "stalled",
     "nudge-failed",
@@ -1729,7 +1732,8 @@ def write_step_summary(results):
 
         recovered = [
             (r, c, o) for r, c, o in results
-            if len(outcome_parts(o)) > 1 and final_outcome(o) not in AT_RISK_OUTCOMES
+            if len(outcome_parts(o)) > 1
+            and final_outcome(o) in RECOVERED_OUTCOMES
         ]
         lines.append("")
         lines.append(f"**Recovered ({len(recovered)})**")
