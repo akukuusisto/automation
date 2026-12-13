@@ -89,8 +89,10 @@ repositories were never checked.
 
 A corrupt or unknown-version state file is not ignored silently. The run
 continues with empty state, adds `state-error` to the at-risk summary, and
-rewrites a valid version 2 file so the next run can escalate again. With
-`OPENHANDS_FAIL_ON_RISK=true` the run fails once, making the reset visible.
+rewrites a valid version 2 file so the next run can escalate again. A failed
+state write also adds `state-error`, because losing retry streaks would hide
+repeated failures. With `OPENHANDS_FAIL_ON_RISK=true` the run fails once,
+making the reset visible.
 
 ### Loop mode never stops
 

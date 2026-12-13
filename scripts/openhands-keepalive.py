@@ -578,9 +578,13 @@ def load_state(path):
 
 
 def save_state(path, streaks, resume_times):
-    """Persist retry streaks and resume times atomically."""
+    """Persist retry streaks and resume times atomically.
+
+    Returns an empty string on success, or a safe error label when the
+    state cannot be written.
+    """
     if not path:
-        return
+        return ""
     try:
         directory = os.path.dirname(os.path.abspath(path))
         os.makedirs(directory, exist_ok=True)
@@ -597,7 +601,10 @@ def save_state(path, streaks, resume_times):
             )
         os.replace(temporary, path)
     except Exception as exc:
-        print(f"  tilan tallennus epäonnistui: {safe_error_label(exc)}")
+        label = safe_error_label(exc)
+        print(f"  tilan tallennus epäonnistui: {label}")
+        return label
+    return ""
 
 
 def update_retry_streak(streaks, conversation_id, outcome):
@@ -2077,7 +2084,9 @@ def main():
             fleet_complete,
             state.get("resume_keep"),
         )
-        save_state(state_file, retry_streaks, state["last_resume"])
+        save_error = save_state(state_file, retry_streaks, state["last_resume"])
+        if save_error and not state_error:
+            results.append(("", "", "state-error"))
 
     if args.once:
         write_step_summary(results)
