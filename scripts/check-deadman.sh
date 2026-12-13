@@ -18,8 +18,8 @@ latest="$(gh run list \
   --event workflow_dispatch \
   --branch main \
   --limit 1 \
-  --json createdAt,status,conclusion,url \
-  --jq '.[0] | [.createdAt, .status, (.conclusion // ""), .url] | join("|")')"
+  --json createdAt,startedAt,status,conclusion,url \
+  --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"
 
 if [ -z "$latest" ]; then
   echo "::error::Yhtään workflow_dispatch keepalive-ajoa ei löytynyt."

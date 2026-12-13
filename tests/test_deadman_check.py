@@ -25,7 +25,7 @@ def minutes_ago(minutes):
 
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
-             repository=None):
+             repository=None, args_path=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
@@ -38,6 +38,9 @@ class DeadmanCheckTests(unittest.TestCase):
                 '[[ " $* " != *" --repo $FAKE_REQUIRED_REPO "* ]]; then\n'
                 '  exit 0\n'
                 'fi\n'
+                'if [ -n "$FAKE_ARGS_FILE" ]; then\n'
+                '  printf "%s\\n" "$*" > "$FAKE_ARGS_FILE"\n'
+                'fi\n'
                 'printf "%s\\n" "$FAKE_RECORD"\n',
                 encoding="utf-8",
             )
@@ -49,6 +52,7 @@ class DeadmanCheckTests(unittest.TestCase):
                 "FAKE_RECORD": record,
                 "FAKE_REQUIRED_BRANCH": required_branch or "",
                 "FAKE_REQUIRED_REPO": required_repo or "",
+                "FAKE_ARGS_FILE": str(args_path) if args_path else "",
                 "MAX_AGE_MINUTES": max_age,
             })
             if repository is not None:
@@ -89,6 +93,20 @@ class DeadmanCheckTests(unittest.TestCase):
             required_branch="main",
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_query_uses_started_at_with_created_at_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            args_path = pathlib.Path(tmp_dir) / "gh-args"
+            proc = self._run(
+                "|".join(
+                    [minutes_ago(5), "completed", "success", "https://run/1"]
+                ),
+                args_path=args_path,
+            )
+            args = args_path.read_text(encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("startedAt", args)
+        self.assertIn("createdAt", args)
 
     def test_in_progress_run_is_not_a_failure(self):
         proc = self._run(
