@@ -717,8 +717,21 @@ def get_conversation(base_url, headers, conversation_id):
                 time.sleep(delay)
                 continue
             response.raise_for_status()
-            items = response.json()
-            if not items or not items[0]:
+            payload = response.json()
+            if isinstance(payload, dict):
+                if isinstance(payload.get("items"), list):
+                    items = payload["items"]
+                elif isinstance(payload.get("results"), list):
+                    items = payload["results"]
+                elif payload.get("id"):
+                    return payload
+                else:
+                    items = []
+            elif isinstance(payload, list):
+                items = payload
+            else:
+                items = []
+            if not items or not isinstance(items[0], dict):
                 raise ConversationNotFound(conversation_id)
             return items[0]
         except ConversationNotFound:

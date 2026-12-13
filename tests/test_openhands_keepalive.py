@@ -1702,6 +1702,28 @@ class GetConversationRetryTests(unittest.TestCase):
         self.assertEqual(conversation["id"], "conversation-1")
         self.assertEqual(fake.calls, 2)
 
+    def test_wrapped_list_response_is_accepted(self):
+        original = MODULE.requests
+        try:
+            MODULE.requests = FakeRequests({"items": [{"id": "conversation-1"}]})
+            conversation = MODULE.get_conversation(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(conversation["id"], "conversation-1")
+
+    def test_single_object_response_is_accepted(self):
+        original = MODULE.requests
+        try:
+            MODULE.requests = FakeRequests({"id": "conversation-1"})
+            conversation = MODULE.get_conversation(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(conversation["id"], "conversation-1")
+
     def test_not_found_is_not_retried(self):
         original = MODULE.requests
         try:

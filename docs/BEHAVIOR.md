@@ -87,7 +87,9 @@ incomplete discovery listing is recorded as `discovery-incomplete`, which is
 at risk, so `OPENHANDS_FAIL_ON_RISK=true` cannot report a green run when some
 repositories were never checked. Conversation lookups also retry transient
 statuses and network errors up to three times before they become
-`http-error` or `net-error`. A non-positive `OPENHANDS_DISCOVER_LIMIT` or
+`http-error` or `net-error`. Conversation lookup accepts a bare list, an
+`items`/`results` wrapper, or a single object, so a response-shape change does
+not turn a healthy conversation into `error`. A non-positive `OPENHANDS_DISCOVER_LIMIT` or
 `OPENHANDS_DISCOVER_MAX_PAGES` is rejected with exit code 2 instead of
 producing an empty listing that looks complete. An incomplete discovery that
 leaves no managed conversation after exclusions is also marked
