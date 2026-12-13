@@ -89,7 +89,10 @@ repositories were never checked. Conversation lookups also retry transient
 statuses and network errors up to three times before they become
 `http-error` or `net-error`. Conversation lookup accepts a bare list, an
 `items`/`results` wrapper, or a single object, so a response-shape change does
-not turn a healthy conversation into `error`. A non-positive `OPENHANDS_DISCOVER_LIMIT` or
+not turn a healthy conversation into `error`. Event-history lookups retry the
+same transient statuses and network errors; if they still fail, idle time falls
+back to `updated_at` and stop/stalled checks treat the history as unavailable.
+A non-positive `OPENHANDS_DISCOVER_LIMIT` or
 `OPENHANDS_DISCOVER_MAX_PAGES` is rejected with exit code 2 instead of
 producing an empty listing that looks complete. An incomplete discovery that
 leaves no managed conversation after exclusions is also marked
