@@ -16,7 +16,8 @@ variable is a fallback).
 ## Selection rules
 
 1. Discover available conversations (or use seed IDs from secrets).
-2. Exclude disposable probe conversations by title prefix, and every repository
+2. Seed conversation lookups that fail are logged and skipped; they do not abort
+   the run. Exclude disposable probe conversations by title prefix, and every repository
    listed in the optional `OPENHANDS_SKIP_REPOSITORIES` secret
    (case-insensitive, comma-separated), including all its conversations.
    Excluded repositories are not nudged, recovered, or replaced.

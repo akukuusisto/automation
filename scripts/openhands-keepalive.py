@@ -1990,6 +1990,11 @@ def collect_conversation_groups(
                 f"  seed conversation -haku ep\u00e4onnistui "
                 f"{label_conversation(cid)}: {safe_error_label(exc)}"
             )
+        except Exception as exc:
+            print(
+                f"  seed conversation -haku ep\u00e4onnistui "
+                f"{label_conversation(cid)}: {safe_error_label(exc)}"
+            )
 
     groups = group_conversations_by_repository(
         items,

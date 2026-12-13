@@ -2182,6 +2182,26 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         self.assertFalse(items.complete)
 
 
+class SeedCollectionTests(unittest.TestCase):
+    def test_malformed_seed_lookup_does_not_crash_the_run(self):
+        original = MODULE.get_conversation
+        try:
+            MODULE.get_conversation = lambda *args: (_ for _ in ()).throw(
+                ValueError("bad json")
+            )
+            groups, complete = MODULE.collect_conversation_groups(
+                "https://app.all-hands.dev",
+                {},
+                keepalive_args(discover=False),
+                ["conversation-1"],
+                set(),
+            )
+        finally:
+            MODULE.get_conversation = original
+        self.assertEqual(groups, {})
+        self.assertFalse(complete)
+
+
 class BudgetTests(unittest.TestCase):
     def tearDown(self):
         MODULE.set_budget_deadline(0.0)
