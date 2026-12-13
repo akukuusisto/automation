@@ -1516,6 +1516,50 @@ class _ResumeRequests:
         return _StubResponse(self.status_code)
 
 
+class MalformedResponseTests(unittest.TestCase):
+    def test_start_conversation_survives_malformed_json(self):
+        class BadJsonResponse:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                raise ValueError("bad json")
+
+        with patch.object(
+            MODULE.requests, "post", return_value=BadJsonResponse()
+        ):
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+            )
+        self.assertIsNone(result)
+
+    def test_resume_wait_treats_malformed_response_as_transient(self):
+        original_get = MODULE.get_conversation
+        original_budget = MODULE.budget_exhausted
+        try:
+            def broken(*args, **kwargs):
+                raise ValueError("bad json")
+
+            MODULE.get_conversation = broken
+            MODULE.budget_exhausted = lambda: False
+            result = MODULE.wait_for_resumed_sandbox(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "sandbox-1",
+                timeout=0,
+                interval=1,
+            )
+            self.assertFalse(result)
+        finally:
+            MODULE.get_conversation = original_get
+            MODULE.budget_exhausted = original_budget
+
+
 class TryResumeTests(unittest.TestCase):
     def _resume(self, status_code):
         original = MODULE.requests

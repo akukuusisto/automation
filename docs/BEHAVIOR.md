@@ -186,9 +186,9 @@ ready. Therefore:
   `wait_for_resumed_sandbox`), otherwise `send-message` would answer 409. This
   applies both to the canonical conversation and to a recovery path that resumes
   an older one;
-- a transient poll error (network, `408`, `429`, or retryable `5xx`) is retried
-  until the wait deadline; a permanent error (`401`, `403`, other `4xx`) ends the
-  wait instead of consuming the whole timeout;
+- a transient poll error (network, malformed response, `408`, `429`, or
+  retryable `5xx`) is retried until the wait deadline; a permanent error (`401`,
+  `403`, other `4xx`) ends the wait instead of consuming the whole timeout;
 - once the sandbox is confirmed `RUNNING`, a conversation that was **already past
   the idle threshold** is nudged in the same pass, reported as
   `resumed->nudged`. This matters because resuming resets the activity timestamp:
@@ -203,6 +203,9 @@ ready. Therefore:
   continues from it. It is listed under **In progress** in the step summary and
   does not make `OPENHANDS_FAIL_ON_RISK` fail the run. A resume that the API
   refuses is `resume-failed`, which is a real risk.
+- a malformed JSON response from a replacement start request or its polling is
+  reported as a failed replacement instead of crashing the run before the step
+  summary is written.
 
 ## Message delivery
 
