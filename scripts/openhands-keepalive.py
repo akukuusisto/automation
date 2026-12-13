@@ -1599,6 +1599,8 @@ def recover_repository_after_loss(
         print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
         return "", "budget-exhausted"
     resume_retry = False
+    resuming = False
+    resume_failed = False
     for candidate in candidates[1:]:
         if budget_exhausted():
             print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
@@ -1649,6 +1651,20 @@ def recover_repository_after_loss(
                 if wait_status == WAIT_BUDGET:
                     print("  fallback: run budget ylitetty resume-odossa")
                     return "", "budget-exhausted"
+                if wait_status == WAIT_TIMEOUT:
+                    print(
+                        "  fallback: sandbox ei ehtinyt RUNNING-tilaan -> "
+                        "odotetaan seuraavaa kierrosta"
+                    )
+                    resuming = True
+                    continue
+                if wait_status in (WAIT_ERROR, WAIT_PERMANENT):
+                    print(
+                        "  fallback: resume-odotus epäonnistui -> "
+                        "conversation jää riskitilaan"
+                    )
+                    resume_failed = True
+                    continue
                 if wait_status != WAIT_RUNNING:
                     continue
 
@@ -1666,6 +1682,10 @@ def recover_repository_after_loss(
         print("  fallback: run budget ylitetty ennen korvaavaa conversaatiota")
         return "", "budget-exhausted"
 
+    if resume_failed:
+        return "", "resume-failed"
+    if resuming:
+        return "", "resuming"
     if resume_retry:
         return "", "resume-retry"
 
