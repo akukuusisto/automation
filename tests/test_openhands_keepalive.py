@@ -679,6 +679,54 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.wait_for_resumed_sandbox = original_wait
             MODULE.check_conversation = original_check
 
+    def test_recovery_stops_when_run_budget_is_exhausted(self):
+        original_budget = MODULE.budget_exhausted
+        original_start = MODULE.start_conversation
+        try:
+            calls = []
+            MODULE.budget_exhausted = lambda: True
+            MODULE.start_conversation = (
+                lambda *args, **kwargs: calls.append("start") or "new"
+            )
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                [{"id": "canonical", "sandbox_status": "MISSING"}],
+                keepalive_args(),
+                {"nudges": {}, "last_resume": {}, "new_conversations": set()},
+            )
+            self.assertEqual((cid, outcome), ("", "budget-exhausted"))
+            self.assertEqual(calls, [])
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.start_conversation = original_start
+
+    def test_recovery_stops_before_start_when_budget_runs_out(self):
+        original_budget = MODULE.budget_exhausted
+        original_start = MODULE.start_conversation
+        try:
+            states = iter([False, True])
+            calls = []
+            MODULE.budget_exhausted = lambda: next(states, True)
+            MODULE.start_conversation = (
+                lambda *args, **kwargs: calls.append("start") or "new"
+            )
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                [{"id": "canonical", "sandbox_status": "MISSING"}],
+                keepalive_args(),
+                {"nudges": {}, "last_resume": {}, "new_conversations": set()},
+            )
+            self.assertEqual((cid, outcome), ("", "budget-exhausted"))
+            self.assertEqual(calls, [])
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.start_conversation = original_start
+
+
 def keepalive_args(**overrides):
     from types import SimpleNamespace
     values = dict(

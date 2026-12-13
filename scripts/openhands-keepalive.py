@@ -1492,6 +1492,9 @@ def recover_repository_after_loss(
     base_url, headers, repository, candidates, args, state
 ):
     """After canonical loss, reuse the newest older conversation if possible."""
+    if budget_exhausted():
+        print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
+        return "", "budget-exhausted"
     for candidate in candidates[1:]:
         cid = (candidate.get("id") or "").strip()
         if not cid or candidate.get("sandbox_status") == "MISSING":
@@ -1530,6 +1533,10 @@ def recover_repository_after_loss(
             f"{label_conversation(cid)} ({outcome})"
         )
         return cid, outcome
+
+    if budget_exhausted():
+        print("  fallback: run budget ylitetty ennen korvaavaa conversaatiota")
+        return "", "budget-exhausted"
 
     if has_recent_start_task(base_url, headers, repository, limit=args.discover_limit):
         return "", "replacement-start-skipped"
