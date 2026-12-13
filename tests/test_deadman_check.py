@@ -6,8 +6,10 @@ exercised without network access or a real Actions run.
 """
 
 import datetime
+import json
 import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -25,7 +27,7 @@ def minutes_ago(minutes):
 
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
-             repository=None, args_path=None, gh_exit=0):
+             repository=None, args_path=None, gh_exit=0, payload=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
@@ -44,6 +46,17 @@ class DeadmanCheckTests(unittest.TestCase):
                 'if [ -n "$FAKE_ARGS_FILE" ]; then\n'
                 '  printf "%s\\n" "$*" > "$FAKE_ARGS_FILE"\n'
                 'fi\n'
+                'if [ -n "$FAKE_PAYLOAD" ]; then\n'
+                '  filter=""\n'
+                '  previous=""\n'
+                '  for arg in "$@"; do\n'
+                '    if [ "$previous" = "--jq" ]; then filter="$arg"; break; fi\n'
+                '    previous="$arg"\n'
+                '  done\n'
+                '  if [ -z "$filter" ]; then echo "missing --jq" >&2; exit 2; fi\n'
+                '  printf "%s" "$FAKE_PAYLOAD" | jq -r "$filter"\n'
+                '  exit 0\n'
+                'fi\n'
                 'printf "%s\\n" "$FAKE_RECORD"\n',
                 encoding="utf-8",
             )
@@ -57,6 +70,7 @@ class DeadmanCheckTests(unittest.TestCase):
                 "FAKE_REQUIRED_REPO": required_repo or "",
                 "FAKE_ARGS_FILE": str(args_path) if args_path else "",
                 "FAKE_GH_EXIT": str(gh_exit),
+                "FAKE_PAYLOAD": payload or "",
                 "MAX_AGE_MINUTES": max_age,
             })
             if repository is not None:
@@ -111,6 +125,44 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("startedAt", args)
         self.assertIn("createdAt", args)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_started_at_is_used_when_present(self):
+        payload = json.dumps([{
+            "createdAt": minutes_ago(60),
+            "startedAt": minutes_ago(5),
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/1",
+        }])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_null_started_at_falls_back_to_created_at(self):
+        payload = json.dumps([{
+            "createdAt": minutes_ago(60),
+            "startedAt": None,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/1",
+        }])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_empty_started_at_falls_back_to_created_at(self):
+        payload = json.dumps([{
+            "createdAt": minutes_ago(60),
+            "startedAt": "",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/1",
+        }])
+        proc = self._run("", payload=payload)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
 
     def test_in_progress_run_is_not_a_failure(self):
         proc = self._run(
