@@ -94,6 +94,7 @@ AT_RISK_OUTCOMES = {
     "starting-stuck",
     "not-running",
     "state-error",
+    "discovery-incomplete",
 }
 TRANSIENT_STATUSES = (408, 429, 500, 502, 503, 504)
 # 404/410 send-messagesta tarkoittaa ett\u00e4 conversation on arkistoitu tai
@@ -2021,6 +2022,12 @@ def main():
     print()
 
     results = []
+    if args.discover and not fleet_complete:
+        print(
+            "  discover: lista on puutteellinen -> ajetaan löydetyt, "
+            "mutta ajo merkitään riskitilaan"
+        )
+        results.append(("", "", "discovery-incomplete"))
     repository_order = fair_repository_order(
         groups, run_number=os.getenv("GITHUB_RUN_NUMBER")
     )
