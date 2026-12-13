@@ -28,7 +28,7 @@ if ! latest="$(gh run list \
   --branch "$branch" \
   --limit 10 \
   --json createdAt,startedAt,status,conclusion,url,displayTitle \
-  --jq '[.[] | select(((.displayTitle // "") | test("dry-run=true")) | not)] | .[0] // empty | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then
+  --jq '. as $runs | if ($runs | length) == 0 then empty else ([$runs[] | select(((.displayTitle // "") | test("dry-run=true")) | not)] as $real | [(if $real[0] == null then "" else (if ($real[0].startedAt // "") == "" then $real[0].createdAt else $real[0].startedAt end) end), ($real[0].status // ""), ($real[0].conclusion // ""), ($real[0].url // ""), (($runs | length) - ($real | length))] | join("|")) end')"; then
   echo "::error::gh run list epäonnistui. Tarkista GitHub CLI -autentikointi ja Actions-oikeudet."
   write_summary "### OpenHands keepalive dead-man" "" \
     "**At risk:** gh run list failed." "- repo=${repo}; branch=${branch}"
@@ -42,8 +42,18 @@ if [ -z "$latest" ]; then
   exit 1
 fi
 
-IFS='|' read -r run_at status conclusion run_url <<< "$latest"
+IFS='|' read -r run_at status conclusion run_url dry_runs_skipped <<< "$latest"
+case "${dry_runs_skipped:-0}" in
+  ''|*[!0-9]*) dry_runs_skipped=0 ;;
+esac
 if [ -z "$run_at" ] || [ -z "$status" ] || [ -z "$run_url" ]; then
+  if [ "$dry_runs_skipped" -gt 0 ]; then
+    echo "::error::Yhtään ei-dry-run workflow_dispatch keepalive-ajoa ei löytynyt (${dry_runs_skipped} dry-run-dispatchia ohitettiin)."
+    write_summary "### OpenHands keepalive dead-man" "" \
+      "**At risk:** no non-dry-run workflow_dispatch run found (${dry_runs_skipped} dry-run skipped)." \
+      "- repo=${repo}; branch=${branch}"
+    exit 1
+  fi
   echo "::error::gh run list palautti puutteellisen ajon tiedot."
   write_summary "### OpenHands keepalive dead-man" "" \
     "**At risk:** incomplete run record." "- repo=${repo}; branch=${branch}"
@@ -58,7 +68,7 @@ if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
 fi
 now_epoch="$(date -u +%s)"
 age_minutes=$(( (now_epoch - latest_epoch) / 60 ))
-info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; repo=${repo}; branch=${branch}; run=${run_url}."
+info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; dry_runs_skipped=${dry_runs_skipped}; repo=${repo}; branch=${branch}; run=${run_url}."
 echo "$info"
 write_summary "### OpenHands keepalive dead-man" "" "- ${info}"
 
