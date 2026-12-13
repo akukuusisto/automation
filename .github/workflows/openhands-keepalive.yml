@@ -96,6 +96,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore retry state
+        id: restore_retry_state
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -103,6 +104,9 @@ jobs:
           key: keepalive-state-${{ github.run_id }}
           restore-keys: |
             keepalive-state-
+      - name: Warn when retry state restore failed
+        if: always() && steps.restore_retry_state.outcome == 'failure'
+        run: echo "::warning::Retry state cache restore failed; retry streaks start empty."
       - name: Run keepalive check (once)
         shell: bash
         env:
@@ -149,9 +153,13 @@ jobs:
         run: |
           python3 scripts/openhands-keepalive.py --once
       - name: Save retry state
+        id: save_retry_state
         if: always() && hashFiles('.keepalive-state.json') != ''
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: .keepalive-state.json
           key: keepalive-state-${{ github.run_id }}
+      - name: Warn when retry state save failed
+        if: always() && steps.save_retry_state.outcome == 'failure'
+        run: echo "::warning::Retry state cache save failed; the next run may reset retry streaks."
