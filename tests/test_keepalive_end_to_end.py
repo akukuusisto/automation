@@ -695,6 +695,35 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                 )
             )
 
+    def test_dry_run_does_not_touch_retry_state(self):
+        """Dry run ei saa lukea eikä kirjoittaa retry-tilaa."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            state_path = pathlib.Path(tmp_dir) / "retry-state.json"
+            before = '{"version": 1, "retry_streaks": {"keep": {"outcome": "nudge-retry", "count": 3}}}'
+            state_path.write_text(before, encoding="utf-8")
+            proc, summary = self._run_once(
+                tmp_dir,
+                dry_run=True,
+                extra_env={"OPENHANDS_STATE_FILE": str(state_path)},
+            )
+            after = state_path.read_text(encoding="utf-8")
+
+        failures = []
+        for name, ok in (
+            ("exit code 0", proc.returncode == 0),
+            ("the state file is unchanged", after == before),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\n--- stdout ---\n%s\n--- summary ---\n%s"
+                % (", ".join(failures), proc.stdout, summary)
+            )
+
     def test_probe_conversation_is_never_nudged(self):
         """Environment-probe ei saa tulla valituksi tai saada nudgea."""
         import tempfile
