@@ -12,22 +12,32 @@ esac
 
 # A fork can validate its own dispatch; the canonical repository is the default.
 repo="${GITHUB_REPOSITORY:-akukuusisto/automation}"
-latest="$(gh run list \
+if ! latest="$(gh run list \
   --repo "$repo" \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
   --branch main \
   --limit 1 \
   --json createdAt,startedAt,status,conclusion,url \
-  --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"
+  --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then
+  echo "::error::gh run list epäonnistui. Tarkista GitHub CLI -autentikointi ja Actions-oikeudet."
+  exit 1
+fi
 
 if [ -z "$latest" ]; then
   echo "::error::Yhtään workflow_dispatch keepalive-ajoa ei löytynyt."
   exit 1
 fi
 
-IFS='|' read -r created_at status conclusion run_url <<< "$latest"
-latest_epoch="$(date -u -d "$created_at" +%s)"
+IFS='|' read -r run_at status conclusion run_url <<< "$latest"
+if [ -z "$run_at" ] || [ -z "$status" ] || [ -z "$run_url" ]; then
+  echo "::error::gh run list palautti puutteellisen ajon tiedot."
+  exit 1
+fi
+if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
+  echo "::error::gh run list palautti virheellisen aikaleiman: ${run_at}."
+  exit 1
+fi
 now_epoch="$(date -u +%s)"
 age_minutes=$(( (now_epoch - latest_epoch) / 60 ))
 echo "Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}."

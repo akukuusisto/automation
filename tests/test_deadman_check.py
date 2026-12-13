@@ -25,11 +25,14 @@ def minutes_ago(minutes):
 
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
-             repository=None, args_path=None):
+             repository=None, args_path=None, gh_exit=0):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
                 '#!/usr/bin/env bash\n'
+                'if [ "${FAKE_GH_EXIT:-0}" != "0" ]; then\n'
+                '  exit "$FAKE_GH_EXIT"\n'
+                'fi\n'
                 'if [ -n "$FAKE_REQUIRED_BRANCH" ] && '
                 '[[ " $* " != *" --branch $FAKE_REQUIRED_BRANCH "* ]]; then\n'
                 '  exit 0\n'
@@ -53,6 +56,7 @@ class DeadmanCheckTests(unittest.TestCase):
                 "FAKE_REQUIRED_BRANCH": required_branch or "",
                 "FAKE_REQUIRED_REPO": required_repo or "",
                 "FAKE_ARGS_FILE": str(args_path) if args_path else "",
+                "FAKE_GH_EXIT": str(gh_exit),
                 "MAX_AGE_MINUTES": max_age,
             })
             if repository is not None:
@@ -128,6 +132,21 @@ class DeadmanCheckTests(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 1)
         self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
+
+    def test_gh_failure_is_reported(self):
+        proc = self._run("", gh_exit=1)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("gh run list epäonnistui", proc.stdout)
+
+    def test_malformed_run_record_is_reported(self):
+        proc = self._run("|||")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("puutteellisen ajon tiedot", proc.stdout)
+
+    def test_invalid_run_timestamp_is_reported(self):
+        proc = self._run("not-a-date|completed|success|https://run/1")
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("virheellisen aikaleiman", proc.stdout)
 
     def test_missing_run_fails(self):
         proc = self._run("")
