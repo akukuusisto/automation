@@ -166,6 +166,7 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("ei ole tuottanut tuoretta ajoa", proc.stdout)
         self.assertIn("https://run/real", proc.stdout)
+        self.assertIn("dry_runs_skipped=1", proc.stdout)
         self.assertNotIn("https://run/dry", proc.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
@@ -191,6 +192,7 @@ class DeadmanCheckTests(unittest.TestCase):
         proc = self._run("", payload=payload)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("https://run/real", proc.stdout)
+        self.assertIn("dry_runs_skipped=1", proc.stdout)
         self.assertNotIn("https://run/dry", proc.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
@@ -206,6 +208,7 @@ class DeadmanCheckTests(unittest.TestCase):
         proc = self._run("", payload=payload)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("Yhtään", proc.stdout)
+        self.assertIn("1 dry-run-dispatchia", proc.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
     def test_started_at_is_used_when_present(self):
