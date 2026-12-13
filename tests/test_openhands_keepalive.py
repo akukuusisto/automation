@@ -770,6 +770,26 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.start_conversation = original_start
             MODULE.has_recent_start_task = original_recent
 
+    def test_recovery_stops_between_candidates_when_budget_runs_out(self):
+        original_budget = MODULE.budget_exhausted
+        try:
+            states = iter([False, True])
+            MODULE.budget_exhausted = lambda: next(states, True)
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                [
+                    {"id": "canonical", "sandbox_status": "MISSING"},
+                    {"id": "older", "sandbox_status": "RUNNING"},
+                ],
+                keepalive_args(),
+                {"nudges": {}, "last_resume": {}, "new_conversations": set()},
+            )
+            self.assertEqual((cid, outcome), ("", "budget-exhausted"))
+        finally:
+            MODULE.budget_exhausted = original_budget
+
 
 def keepalive_args(**overrides):
     from types import SimpleNamespace
@@ -1514,6 +1534,41 @@ class _ResumeRequests:
 
     def post(self, *args, **kwargs):
         return _StubResponse(self.status_code)
+
+
+class StartConversationPollingTests(unittest.TestCase):
+    def test_poll_uses_the_requested_start_task(self):
+        with patch.object(
+            MODULE.requests,
+            "post",
+            return_value=FakeResponse({"id": "task-1", "status": "WORKING"}),
+        ), patch.object(
+            MODULE.requests,
+            "get",
+            return_value=FakeResponse(
+                [
+                    {"id": "other", "status": "ERROR"},
+                    {
+                        "id": "task-1",
+                        "status": "READY",
+                        "app_conversation_id": "conv-1",
+                    },
+                ]
+            ),
+        ), patch.object(
+            MODULE.time, "sleep", return_value=None
+        ), patch.object(
+            MODULE, "budget_exhausted", return_value=False
+        ):
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+                poll_attempts=1,
+            )
+        self.assertEqual(result, "conv-1")
 
 
 class MalformedResponseTests(unittest.TestCase):
