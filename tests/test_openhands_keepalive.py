@@ -712,6 +712,42 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.try_resume = original_resume
             MODULE.check_conversation = original_check
 
+    def test_fallback_continues_after_recovery_outcome(self):
+        original_resume = MODULE.try_resume
+        original_check = MODULE.check_conversation
+        try:
+            checked = []
+
+            def fake_check(base_url, headers, cid, args, state):
+                checked.append(cid)
+                return "not-found" if cid == "broken-older" else "nudged"
+
+            MODULE.try_resume = lambda *args: self.fail(
+                "a running fallback must not be resumed"
+            )
+            MODULE.check_conversation = fake_check
+            state = {"nudges": {}, "last_resume": {}, "new_conversations": set()}
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "broken-older", "sandbox_status": "RUNNING"},
+                {"id": "healthy-older", "sandbox_status": "RUNNING"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                candidates,
+                keepalive_args(),
+                state,
+            )
+
+            self.assertEqual((cid, outcome), ("healthy-older", "nudged"))
+            self.assertEqual(checked, ["broken-older", "healthy-older"])
+        finally:
+            MODULE.try_resume = original_resume
+            MODULE.check_conversation = original_check
+
     def test_fallback_resume_respects_cooldown(self):
         original_resume = MODULE.try_resume
         original_recent = MODULE.has_recent_start_task
