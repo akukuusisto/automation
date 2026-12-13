@@ -115,8 +115,9 @@ repository. Each entry has the repository label, the short conversation label,
 the raw outcome, the final outcome, and the `at_risk` and `needs_human` flags.
 The summary contains totals, recovered count, and outcome counts. The workflow
 writes `keepalive-report.json` and uploads it as a
-`keepalive-report-<run_id>` artifact with 14-day retention. A failed report
-write is `report-error`, which is at risk.
+`keepalive-report-<run_id>` artifact with 14-day retention. A missing report
+fails the upload step, so the contract is enforced. A failed report write is
+`report-error`, which is at risk.
 
 ### Loop mode never stops
 
