@@ -237,6 +237,33 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertNotIn("https://run/dry-", proc.stdout)
 
     @unittest.skipUnless(shutil.which("jq"), "jq is required")
+    def test_more_than_fifty_dry_runs_do_not_hide_a_real_run(self):
+        payload = []
+        for index in range(60):
+            minute = 0.5 + index * 0.5
+            payload.append({
+                "createdAt": fractional_minutes_ago(minute),
+                "startedAt": fractional_minutes_ago(minute),
+                "status": "completed",
+                "conclusion": "success",
+                "url": f"https://run/dry-{index}",
+                "displayTitle": "OpenHands keepalive (dry-run=true, discover=true)",
+            })
+        payload.append({
+            "createdAt": fractional_minutes_ago(35),
+            "startedAt": fractional_minutes_ago(35),
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://run/real",
+            "displayTitle": "OpenHands keepalive (dry-run=false, discover=true)",
+        })
+        proc = self._run("", payload=json.dumps(payload))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("https://run/real", proc.stdout)
+        self.assertIn("dry_runs_skipped=60", proc.stdout)
+        self.assertNotIn("https://run/dry-", proc.stdout)
+
+    @unittest.skipUnless(shutil.which("jq"), "jq is required")
     def test_only_dry_runs_fail_as_missing(self):
         payload = json.dumps([{
             "createdAt": minutes_ago(5),
