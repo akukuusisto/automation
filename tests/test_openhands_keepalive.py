@@ -1988,6 +1988,15 @@ class RetryStreakTests(unittest.TestCase):
             MODULE.save_retry_streaks(path, streaks)
             self.assertEqual(MODULE.load_retry_streaks(path), streaks)
 
+    def test_state_file_does_not_contain_raw_conversation_id(self):
+        conversation_id = "3f0e2f0e-raw-conversation-id"
+        streaks = {}
+        MODULE.update_retry_streak(streaks, conversation_id, "nudge-retry")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            MODULE.save_retry_streaks(str(path), streaks)
+            self.assertNotIn(conversation_id, path.read_text(encoding="utf-8"))
+
     def test_missing_or_corrupt_state_file_is_ignored(self):
         self.assertEqual(MODULE.load_retry_streaks(""), {})
         with tempfile.TemporaryDirectory() as tmp_dir:
