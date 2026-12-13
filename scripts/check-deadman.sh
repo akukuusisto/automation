@@ -12,11 +12,12 @@ esac
 
 # A fork can validate its own dispatch; the canonical repository is the default.
 repo="${GITHUB_REPOSITORY:-akukuusisto/automation}"
+branch="${DEADMAN_BRANCH:-main}"
 if ! latest="$(gh run list \
   --repo "$repo" \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
-  --branch main \
+  --branch "$branch" \
   --limit 1 \
   --json createdAt,startedAt,status,conclusion,url \
   --jq '.[0] | [(if (.startedAt // "") == "" then .createdAt else .startedAt end), .status, (.conclusion // ""), .url] | join("|")')"; then

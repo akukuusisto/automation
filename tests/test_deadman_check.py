@@ -27,7 +27,8 @@ def minutes_ago(minutes):
 
 class DeadmanCheckTests(unittest.TestCase):
     def _run(self, record, max_age="45", required_branch=None, required_repo=None,
-             repository=None, args_path=None, gh_exit=0, payload=None):
+             repository=None, args_path=None, gh_exit=0, payload=None,
+             branch=None):
         with tempfile.TemporaryDirectory() as tmp_dir:
             fake_gh = pathlib.Path(tmp_dir) / "gh"
             fake_gh.write_text(
@@ -63,6 +64,7 @@ class DeadmanCheckTests(unittest.TestCase):
             fake_gh.chmod(0o755)
             env = dict(os.environ)
             env.pop("GITHUB_REPOSITORY", None)
+            env.pop("DEADMAN_BRANCH", None)
             env.update({
                 "PATH": tmp_dir + os.pathsep + env.get("PATH", ""),
                 "FAKE_RECORD": record,
@@ -75,6 +77,8 @@ class DeadmanCheckTests(unittest.TestCase):
             })
             if repository is not None:
                 env["GITHUB_REPOSITORY"] = repository
+            if branch is not None:
+                env["DEADMAN_BRANCH"] = branch
             return subprocess.run(
                 ["bash", str(SCRIPT)],
                 capture_output=True,
@@ -102,6 +106,14 @@ class DeadmanCheckTests(unittest.TestCase):
             "|".join([minutes_ago(5), "completed", "success", "https://run/1"]),
             required_repo="acme/fork",
             repository="acme/fork",
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
+    def test_deadman_branch_override_is_used(self):
+        proc = self._run(
+            "|".join([minutes_ago(5), "completed", "success", "https://run/1"]),
+            required_branch="release",
+            branch="release",
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
 

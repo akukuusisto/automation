@@ -48,4 +48,5 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MAX_AGE_MINUTES: ${{ inputs.max-age-minutes || '45' }}
+          DEADMAN_BRANCH: ${{ github.event.repository.default_branch }}
         run: bash scripts/check-deadman.sh

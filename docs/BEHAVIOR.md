@@ -258,13 +258,15 @@ ready. Therefore:
   The real cadence comes from an external timer (cron-job.org) hitting the
   dispatch API. That timer is **not** stored in this repository.
 - `keepalive-deadman.yml` is the dead-man's switch: it checks the newest
-  `workflow_dispatch` run on `main`, fails if that completed run was
+  `workflow_dispatch` run on the default branch, fails if that completed run was
   unsuccessful, and fails if the dispatch is older than ~45 minutes. Age is
   measured from the run start time, falling back to its creation time when it
   has not started yet; a re-run is therefore not judged by the original
-  creation time. It reads the repository from `GITHUB_REPOSITORY` and falls
-  back to `akukuusisto/automation`, so a fork can validate its own dispatch.
-  The check itself is `scripts/check-deadman.sh`, covered by
+  creation time. It reads the repository from `GITHUB_REPOSITORY` and the
+  branch from `DEADMAN_BRANCH` (the workflow sets that to the repository
+  default branch; the script falls back to `main`). It falls back to
+  `akukuusisto/automation` for the repository, so a fork can validate its own
+  dispatch. The check itself is `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. A failed `gh` query or a malformed run record
   produces an explicit `::error::` message instead of a bare shell error.
   Because the dead-man also relies on GitHub's schedule, cron-job.org should
