@@ -60,6 +60,17 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_negative_run_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_RUN_BUDGET_SECONDS="-1")
 
+    def test_report_json_requires_once(self):
+        with patch.dict(
+            os.environ,
+            {"OPENHANDS_API_KEY": "test-key", "OPENHANDS_REPORT_JSON": "report.json"},
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive"]):
+                with self.assertRaises(SystemExit) as raised:
+                    MODULE.main()
+        self.assertEqual(raised.exception.code, 2)
+
 
 class FairRepositoryOrderTests(unittest.TestCase):
     def test_run_number_rotates_priority_without_changing_members(self):
@@ -2259,6 +2270,8 @@ class JsonReportTests(unittest.TestCase):
                 data = json.load(fh)
 
         rendered = json.dumps(data)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["run_id"], os.getenv("GITHUB_RUN_ID", ""))
         self.assertTrue(data["dry_run"])
         self.assertEqual(data["summary"]["total"], 3)
         self.assertEqual(data["summary"]["needs_human"], 1)

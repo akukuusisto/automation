@@ -1996,9 +1996,11 @@ def write_json_report(results, path, dry_run=False):
     for _, _, outcome in results:
         counts[outcome] = counts.get(outcome, 0) + 1
     payload = {
+        "schema_version": 1,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
             timespec="seconds"
         ),
+        "run_id": os.getenv("GITHUB_RUN_ID", ""),
         "dry_run": bool(dry_run),
         "results": [
             {
@@ -2151,6 +2153,9 @@ def main():
         sys.exit(2)
     if getattr(args, "run_budget", 0) < 0:
         print("--run-budget ei voi olla negatiivinen", file=sys.stderr)
+        sys.exit(2)
+    if getattr(args, "report_json", "") and not args.once:
+        print("--report-json vaatii --once", file=sys.stderr)
         sys.exit(2)
     retry_alert_after = getattr(args, "retry_alert_after", 4)
     if retry_alert_after <= 0:
