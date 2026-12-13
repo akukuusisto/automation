@@ -1410,6 +1410,7 @@ class NudgeHygieneTests(unittest.TestCase):
         args=None,
         events=None,
         resume=False,
+        resume_result=None,
         activity_offset=3600,
         last_resume_offset=None,
     ):
@@ -1431,7 +1432,11 @@ class NudgeHygieneTests(unittest.TestCase):
             calls = []
             MODULE.send_nudge = lambda *a: calls.append(a) or MODULE.NUDGE_SENT
             MODULE.fetch_recent_events = lambda *a, **k: events
-            MODULE.try_resume = lambda *a: MODULE.RESUME_OK if resume else MODULE.RESUME_PERMANENT
+            MODULE.try_resume = lambda *a: (
+                resume_result
+                if resume_result is not None
+                else (MODULE.RESUME_OK if resume else MODULE.RESUME_PERMANENT)
+            )
             # Oikea odotus kest\u00e4\u00e4 resume_wait_seconds; sen semantiikka on
             # katettu ResumeRecoveryTests-luokassa. T\u00e4ss\u00e4 riitt\u00e4\u00e4 ett\u00e4
             # resume ei vaadi nudgea samalla kierroksella.
@@ -1542,6 +1547,14 @@ class NudgeHygieneTests(unittest.TestCase):
         )
         self.assertEqual(outcome, "nudged")
         self.assertEqual(calls[0][3], "continue")
+
+    def test_paused_resume_that_reports_gone_is_recoverable(self):
+        outcome, calls = self._run(
+            self._conversation(sandbox_status="PAUSED", execution_status=None),
+            resume_result=MODULE.RESUME_GONE,
+        )
+        self.assertEqual(outcome, "sandbox-missing")
+        self.assertEqual(calls, [])
 
     def test_paused_resume_nudges_right_away_when_already_past_the_threshold(self):
         # Resume nollaa activity-aikaleiman, mutta conversation oli jo yli
@@ -2675,6 +2688,10 @@ class TryResumeTests(unittest.TestCase):
 
     def test_client_error_is_permanent(self):
         self.assertEqual(self._resume(400), MODULE.RESUME_PERMANENT)
+
+    def test_gone_sandbox_is_gone(self):
+        self.assertEqual(self._resume(404), MODULE.RESUME_GONE)
+        self.assertEqual(self._resume(410), MODULE.RESUME_GONE)
 
     def test_network_error_is_transient(self):
         class TimeoutRequests:
