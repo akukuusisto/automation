@@ -724,6 +724,25 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                 % (", ".join(failures), proc.stdout, summary)
             )
 
+    def test_zero_retry_alert_after_is_rejected(self):
+        """Nollakynnys poistaisi retryjen eskaloinnin kokonaan."""
+        env = dict(os.environ, OPENHANDS_API_KEY="test-key")
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--once",
+                "--retry-alert-after",
+                "0",
+            ],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("--retry-alert-after", proc.stderr)
+
     def test_probe_conversation_is_never_nudged(self):
         """Environment-probe ei saa tulla valituksi tai saada nudgea."""
         import tempfile
