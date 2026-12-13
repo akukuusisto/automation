@@ -41,7 +41,7 @@ if ! latest_epoch="$(date -u -d "$run_at" +%s 2>/dev/null)"; then
 fi
 now_epoch="$(date -u +%s)"
 age_minutes=$(( (now_epoch - latest_epoch) / 60 ))
-echo "Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}."
+echo "Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; status=${status}; conclusion=${conclusion:-pending}; repo=${repo}; branch=${branch}; run=${run_url}."
 
 if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
   echo "::error::Viimeisin keepalive-ajo epäonnistui. Tarkista Actions-yhteenveto: ${run_url}"
@@ -49,6 +49,6 @@ if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
 fi
 
 if [ "$age_minutes" -gt "$max_age" ]; then
-  echo "::error::Keepalive-dispatch ei ole tuottanut tuoretta ajoa ${max_age} minuuttiin. Tarkista ulkoinen ajastus ja Actions-ajot."
+  echo "::error::Keepalive-dispatch ei ole tuottanut tuoretta ajoa ${max_age} minuuttiin. Tarkista ulkoinen ajastus ja Actions-ajot: ${run_url}"
   exit 1
 fi
