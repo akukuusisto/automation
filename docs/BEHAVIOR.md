@@ -198,7 +198,9 @@ ready. Therefore:
 
 1. Prefer the app `send-message` endpoint.
 2. Fall back to runtime `/events` + `/run` with the session key when the app
-   endpoint answers HTTP 409 (sandbox is `STARTING`, so it is not ready yet).
+   endpoint does not succeed (notably HTTP 409: the sandbox is `STARTING`, so it
+   is not ready yet). The runtime session key is an independent credential, so
+   this can also deliver a nudge the app endpoint rejected.
 3. A transient HTTP status (429/5xx) is retried once, respecting `Retry-After`.
 4. HTTP 404/410 means the conversation is **gone** — archived or deleted, as in
    `{"detail": "Conversation is archived. The sandbox no longer exists."}`. No
@@ -207,6 +209,10 @@ ready. Therefore:
    conversation instead of leaving the repository dead. The status was
    observed in production: a conversation kept reporting `sandbox=ERROR` while
    `send-message` answered `410` on every run.
+5. If the runtime `/events` call succeeds but `/run` fails, the nudge was stored
+   but not started. A `409` means a run is already in progress, so it counts as
+   sent; other `4xx` statuses are permanent, and `5xx` or network errors are
+   transient and retried on the next pass.
 
 ## Scheduling and reliability
 

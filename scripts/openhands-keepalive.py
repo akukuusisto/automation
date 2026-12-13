@@ -1083,9 +1083,17 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
                     timeout=15,
                 )
                 print(f"  runtime run -> {rr.status_code}")
-            except Exception:
-                pass
-            return NUDGE_SENT
+            except Exception as exc:
+                print(f"  runtime run virhe: {safe_error_label(exc)}")
+                return NUDGE_TRANSIENT
+            # 409 means a run is already in progress; the queued event will be
+            # picked up by it. Any other failure means the nudge was stored but
+            # not started, so it must not be reported as sent.
+            if rr.status_code < 300 or rr.status_code == 409:
+                return NUDGE_SENT
+            if rr.status_code in TRANSIENT_STATUSES:
+                return NUDGE_TRANSIENT
+            return NUDGE_PERMANENT
         print(f"  runtime events -> HTTP {r.status_code}")
         if r.status_code == 409 or r.status_code in TRANSIENT_STATUSES:
             return NUDGE_TRANSIENT
