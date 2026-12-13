@@ -14,6 +14,7 @@ latest="$(gh run list \
   --repo akukuusisto/automation \
   --workflow=openhands-keepalive.yml \
   --event workflow_dispatch \
+  --branch main \
   --limit 1 \
   --json createdAt,status,conclusion,url \
   --jq '.[0] | [.createdAt, .status, (.conclusion // ""), .url] | join("|")')"

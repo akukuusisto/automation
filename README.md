@@ -14,7 +14,7 @@ is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
 |---|---|
 | `scripts/openhands-keepalive.py` | The keepalive itself: discovery, canonical selection, resume, nudge, recovery, summary |
 | `.github/workflows/openhands-keepalive.yml` | Validates every PR/push and runs the real keepalive on schedule or `workflow_dispatch` |
-| `.github/workflows/keepalive-deadman.yml` | Fails when the latest dispatch is unsuccessful or older than ~45 minutes |
+| `.github/workflows/keepalive-deadman.yml` | Fails when the latest `main` dispatch is unsuccessful or older than ~45 minutes |
 | `scripts/check-deadman.sh` | The dead-man check the workflow runs; covered by `tests/test_deadman_check.py` |
 | `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
 | `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |
