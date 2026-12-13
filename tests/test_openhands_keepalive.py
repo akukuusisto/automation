@@ -1567,7 +1567,7 @@ class _FailingPageRequests:
         return FakeResponse(self.first_page)
 
 
-class _TransientDiscoveryRequests:
+class _TransientStatusRequests:
     """Fail with a transient status a few times, then return a page."""
 
     def __init__(self, payload, failures=1, status=503, retry_after="0"):
@@ -1602,7 +1602,81 @@ class _TransientNetworkRequests:
         return FakeResponse(self.payload)
 
 
-class _PermanentDiscoveryRequests:
+class GetConversationRetryTests(unittest.TestCase):
+    def tearDown(self):
+        MODULE.set_budget_deadline(0.0)
+
+    def test_transient_status_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientStatusRequests([{"id": "conversation-1"}])
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            conversation = MODULE.get_conversation(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual(conversation["id"], "conversation-1")
+        self.assertEqual(fake.calls, 2)
+
+    def test_network_error_is_retried(self):
+        original = MODULE.requests
+        original_sleep = MODULE.time.sleep
+        try:
+            fake = _TransientNetworkRequests([{"id": "conversation-1"}])
+            MODULE.requests = fake
+            MODULE.time.sleep = lambda *a: None
+            conversation = MODULE.get_conversation(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+            MODULE.time.sleep = original_sleep
+        self.assertEqual(conversation["id"], "conversation-1")
+        self.assertEqual(fake.calls, 2)
+
+    def test_not_found_is_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _NotFoundRequests()
+            MODULE.requests = fake
+            with self.assertRaises(MODULE.ConversationNotFound):
+                MODULE.get_conversation(
+                    "https://app.all-hands.dev", {}, "conversation-1"
+                )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(fake.calls, 1)
+
+    def test_permanent_error_is_not_retried(self):
+        original = MODULE.requests
+        try:
+            fake = _PermanentHttpRequests(status=401)
+            MODULE.requests = fake
+            with self.assertRaises(requests.HTTPError):
+                MODULE.get_conversation(
+                    "https://app.all-hands.dev", {}, "conversation-1"
+                )
+        finally:
+            MODULE.requests = original
+        self.assertEqual(fake.calls, 1)
+
+
+class _NotFoundRequests:
+    def __init__(self):
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        response = FakeResponse({})
+        response.status_code = 404
+        return response
+
+
+class _PermanentHttpRequests:
     """Return a permanent HTTP failure and count attempts."""
 
     def __init__(self, status=401):
@@ -1653,7 +1727,7 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         original = MODULE.requests
         original_sleep = MODULE.time.sleep
         try:
-            fake = _TransientDiscoveryRequests({
+            fake = _TransientStatusRequests({
                 "items": [{"id": "keep-1", "selected_repository": "org/one"}],
             })
             MODULE.requests = fake
@@ -1691,7 +1765,7 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         original = MODULE.requests
         original_sleep = MODULE.time.sleep
         try:
-            fake = _TransientDiscoveryRequests(
+            fake = _TransientStatusRequests(
                 {}, failures=1, status=503, retry_after="30"
             )
             MODULE.requests = fake
@@ -1711,7 +1785,7 @@ class DiscoveryRobustnessTests(unittest.TestCase):
     def test_permanent_discovery_error_is_not_retried(self):
         original = MODULE.requests
         try:
-            fake = _PermanentDiscoveryRequests(status=401)
+            fake = _PermanentHttpRequests(status=401)
             MODULE.requests = fake
             items = MODULE.discover_conversations(
                 "https://app.all-hands.dev", {}, limit=1, max_pages=5
