@@ -629,6 +629,72 @@ class KeepaliveEndToEndTests(unittest.TestCase):
                 % (", ".join(failures), _posted_paths, proc.stdout, summary)
             )
 
+    def test_repeated_transient_resume_becomes_at_risk(self):
+        """Kaksi peräkkäistä resume-retryä ei saa jäädä ikuisesti vihreäksi."""
+        import tempfile
+
+        saved = dict(CONVERSATIONS)
+        sandbox = "sandbox-" + TRANSIENT_RESUME[:8]
+        try:
+            CONVERSATIONS.clear()
+            CONVERSATIONS[TRANSIENT_RESUME] = conversation(
+                TRANSIENT_RESUME,
+                "org/resume",
+                "2026-10-02T10:00:00Z",
+                "PAUSED",
+                None,
+                OLD,
+            )
+            FAILING_RESUME_SANDBOXES.add(sandbox)
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                state_path = str(pathlib.Path(tmp_dir) / "retry-state.json")
+                env = {
+                    "OPENHANDS_FAIL_ON_RISK": "1",
+                    "OPENHANDS_STATE_FILE": state_path,
+                    "OPENHANDS_RETRY_ALERT_AFTER": "2",
+                }
+                first_proc, first_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+                _posted_paths.clear()
+                second_proc, second_summary = self._run_once(
+                    tmp_dir, dry_run=False, extra_env=env
+                )
+        finally:
+            CONVERSATIONS.clear()
+            CONVERSATIONS.update(saved)
+            FAILING_RESUME_SANDBOXES.discard(sandbox)
+
+        start_posts = [path for path in _posted_paths if "start-tasks" in path]
+        failures = []
+        for name, ok in (
+            ("the first resume retry stays green", first_proc.returncode == 0),
+            ("the first run reports a retry", "resume-retry" in first_proc.stdout),
+            ("the first summary is in progress", "In progress (1)" in first_summary),
+            ("the second resume retry fails the run", second_proc.returncode == 4),
+            (
+                "the second run reports a stuck retry",
+                "resume-retry-stuck" in second_proc.stdout,
+            ),
+            ("the second summary is at risk", "At risk (1)" in second_summary),
+            ("no replacement conversation is started", not start_posts),
+        ):
+            if not ok:
+                failures.append(name)
+
+        if failures:
+            self.fail(
+                "failed checks: %s\nposted: %s\n--- first stdout ---\n%s\n"
+                "--- second stdout ---\n%s\n--- second summary ---\n%s"
+                % (
+                    ", ".join(failures),
+                    _posted_paths,
+                    first_proc.stdout,
+                    second_proc.stdout,
+                    second_summary,
+                )
+            )
+
     def test_probe_conversation_is_never_nudged(self):
         """Environment-probe ei saa tulla valituksi tai saada nudgea."""
         import tempfile
