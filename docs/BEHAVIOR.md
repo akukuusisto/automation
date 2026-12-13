@@ -73,7 +73,10 @@ which is at risk and fails the run when `OPENHANDS_FAIL_ON_RISK=true`. A healthy
 outcome clears the counter, and a dry run never changes it. A run that exhausts
 its budget keeps every counter: the skipped repositories were not checked, so
 their escalation must not reset. A run that checks no conversations at all
-(discovery failure or an empty fleet) also keeps every counter.
+(discovery failure or an empty fleet) also keeps every counter. A partial
+discovery listing does the same: if a page fails, pagination hits its page
+limit, or the run does not discover at all, repositories missing from the
+listing were not checked and their streaks are preserved.
 
 ### Loop mode never stops
 

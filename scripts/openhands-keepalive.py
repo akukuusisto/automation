@@ -90,6 +90,15 @@ TRANSIENT_STATUSES = (408, 429, 500, 502, 503, 504)
 # l\u00e4pi: conversation pit\u00e4\u00e4 korvata uudella.
 GONE_STATUSES = (404, 410)
 
+
+class DiscoveryResult(list):
+    """Conversations from discovery, plus whether the fleet listing was complete."""
+
+    def __init__(self, items=(), complete=True):
+        super().__init__(items)
+        self.complete = complete
+
+
 # send_nudge palauttaa yhden näistä. Tilapäinen virhe ei ole riski: seuraava
 # keepalive-kierros yrittää samaa conversationia uudelleen.
 NUDGE_SENT = "sent"
@@ -583,14 +592,15 @@ def escalate_stuck_retries(results, streaks, threshold):
     return escalated
 
 
-def prune_retry_streaks(streaks, results):
+def prune_retry_streaks(streaks, results, complete=True):
     """Drop streaks for conversations that are no longer checked.
 
     A budget-exhausted row means the repository was skipped, not removed.
     Keeping every streak then avoids resetting escalation for repositories
-    that the next run will check again.
+    that the next run will check again. An incomplete discovery listing has
+    the same problem: repositories missing from the listing were not checked.
     """
-    if not results:
+    if not complete or not results:
         return
     if any(final_outcome(outcome) == "budget-exhausted" for _, _, outcome in results):
         return
@@ -637,13 +647,19 @@ def conversation_created_ts(conversation: dict) -> float:
 
 
 def discover_conversations(base_url, headers, limit=50, max_pages=100):
-    """Return all available conversations, paginating through the V1 search API."""
+    """Return all available conversations, paginating through the V1 search API.
+
+    ``complete`` is false when pagination stopped early, because a partial
+    listing must not be treated as the whole fleet when pruning state.
+    """
     all_items = []
     seen = set()
+    complete = True
     page_id = None
     for page in range(1, max_pages + 1):
         if budget_exhausted():
             print("  discover: run budget ylitetty -> k\u00e4ytet\u00e4\u00e4n l\u00f6ydetyt")
+            complete = False
             break
         params = {"limit": limit}
         if page_id:
@@ -664,6 +680,7 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
                 f"  discover: sivu {page} ep\u00e4onnistui ({safe_error_label(exc)}) -> jatketaan "
                 f"{len(all_items)} l\u00f6ydetyll\u00e4 conversationilla"
             )
+            complete = False
             break
 
         if isinstance(payload, dict):
@@ -684,14 +701,18 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
                 seen.add(cid)
                 all_items.append(item)
 
-        if not next_page_id or next_page_id == page_id:
+        if not next_page_id:
+            break
+        if next_page_id == page_id:
+            complete = False
             break
         page_id = next_page_id
     else:
         print(f"  discover: max pages {max_pages} reached")
+        complete = False
 
     print(f"  discover: {len(all_items)} conversations")
-    return all_items
+    return DiscoveryResult(all_items, complete=complete)
 
 
 def _repository_from_conversation(conversation):
@@ -1580,16 +1601,18 @@ def collect_conversation_groups(
     skip_title_prefixes=None,
     excluded_probe_ids=None,
 ):
-    items = (
-        discover_conversations(
+    if args.discover:
+        discovered = discover_conversations(
             base_url,
             headers,
             limit=args.discover_limit,
             max_pages=args.discover_max_pages,
         )
-        if args.discover
-        else []
-    )
+        items = list(discovered)
+        fleet_complete = discovered.complete
+    else:
+        items = []
+        fleet_complete = False
 
     known_ids = {
         (item.get("id") or "").strip()
@@ -1615,7 +1638,7 @@ def collect_conversation_groups(
                 f"{label_conversation(cid)}: {safe_error_label(exc)}"
             )
 
-    return group_conversations_by_repository(
+    groups = group_conversations_by_repository(
         items,
         skip_ids=skip_ids,
         skip_repositories=skip_repositories,
@@ -1623,6 +1646,7 @@ def collect_conversation_groups(
         skip_title_prefixes=skip_title_prefixes,
         excluded_probe_ids=excluded_probe_ids,
     )
+    return groups, fleet_complete
 
 
 def write_step_summary(results):
@@ -1756,7 +1780,7 @@ def main():
     if args.once and args.run_budget > 0:
         set_budget_deadline(time.monotonic() + args.run_budget)
 
-    groups = collect_conversation_groups(
+    groups, fleet_complete = collect_conversation_groups(
         base_url,
         headers,
         args,
@@ -1843,7 +1867,7 @@ def main():
 
     if args.once and not dry_run:
         results = escalate_stuck_retries(results, retry_streaks, retry_alert_after)
-        prune_retry_streaks(retry_streaks, results)
+        prune_retry_streaks(retry_streaks, results, fleet_complete)
         save_retry_streaks(state_file, retry_streaks)
 
     if args.once:
