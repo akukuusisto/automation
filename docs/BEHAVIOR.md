@@ -277,8 +277,9 @@ ready. Therefore:
   that to the repository default branch; the script falls back to `main`). It
   falls back to `akukuusisto/automation` for the repository, so a fork can
   validate its own dispatch. A `dry-run=true` dispatch is not proof of life:
-  the check skips it and evaluates the newest real dispatch. The log line and
-  summary report how many dry-run dispatches were skipped. The check itself is
+  the check skips it and evaluates the newest real dispatch among the latest
+  50 runs. The log line and summary report how many dry-run dispatches were
+  skipped. The check itself is
   `scripts/check-deadman.sh`, covered by
   `tests/test_deadman_check.py`. The log line names the run timestamp,
   repository, branch, and run URL, so an alert links to the run it describes.
