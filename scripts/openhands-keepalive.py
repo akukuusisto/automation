@@ -584,7 +584,14 @@ def escalate_stuck_retries(results, streaks, threshold):
 
 
 def prune_retry_streaks(streaks, results):
-    """Drop streaks for conversations that are no longer checked."""
+    """Drop streaks for conversations that are no longer checked.
+
+    A budget-exhausted row means the repository was skipped, not removed.
+    Keeping every streak then avoids resetting escalation for repositories
+    that the next run will check again.
+    """
+    if any(final_outcome(outcome) == "budget-exhausted" for _, _, outcome in results):
+        return
     current = {
         retry_state_key(conversation_id)
         for _, conversation_id, _ in results

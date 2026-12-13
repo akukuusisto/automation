@@ -2085,6 +2085,18 @@ class RetryStreakTests(unittest.TestCase):
             streaks, {current_key: {"outcome": "resume-retry", "count": 1}}
         )
 
+    def test_budget_exhausted_run_keeps_all_streaks(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.prune_retry_streaks(
+            streaks,
+            [
+                ("org/skipped", "", "budget-exhausted"),
+                ("org/checked", "other", "running"),
+            ],
+        )
+        self.assertEqual(streaks, {key: {"outcome": "nudge-retry", "count": 3}})
+
     def test_state_file_round_trip(self):
         streaks = {
             MODULE.retry_state_key("conv"): {
