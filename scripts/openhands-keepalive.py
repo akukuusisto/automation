@@ -391,6 +391,17 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return raw.lower() in ("1", "true", "yes", "on")
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        print(f"{name} pitää olla kokonaisluku, sai {raw!r}", file=sys.stderr)
+        sys.exit(2)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="OpenHands conversation keepalive")
     parser.add_argument("--conversation-id", action="append", default=None)
@@ -405,33 +416,33 @@ def parse_args():
         default=os.getenv("OPENHANDS_STALLED_NUDGE", "").strip() or None,
         help="Nudge, kun agentti ei ole vastannut kahteen edelliseen nudgeen",
     )
-    parser.add_argument("--interval", type=int, default=int(os.getenv("OPENHANDS_POLL_INTERVAL", "120")))
-    parser.add_argument("--idle-timeout", type=int, default=int(os.getenv("OPENHANDS_IDLE_TIMEOUT", "900")))
-    parser.add_argument("--resume-cooldown", type=int, default=int(os.getenv("OPENHANDS_RESUME_COOLDOWN", "900")))
+    parser.add_argument("--interval", type=int, default=_env_int("OPENHANDS_POLL_INTERVAL", 120))
+    parser.add_argument("--idle-timeout", type=int, default=_env_int("OPENHANDS_IDLE_TIMEOUT", 900))
+    parser.add_argument("--resume-cooldown", type=int, default=_env_int("OPENHANDS_RESUME_COOLDOWN", 900))
     parser.add_argument(
         "--min-nudge-interval",
         type=int,
-        default=int(os.getenv("OPENHANDS_MIN_NUDGE_INTERVAL", "900")),
+        default=_env_int("OPENHANDS_MIN_NUDGE_INTERVAL", 900),
         help="Nudgea ei lähetetä samalle conversationille tätä tiheämmin (s)",
     )
     parser.add_argument(
         "--max-stalled-nudges",
         type=int,
-        default=int(os.getenv("OPENHANDS_MAX_STALLED_NUDGES", "4")),
+        default=_env_int("OPENHANDS_MAX_STALLED_NUDGES", 4),
         help="Kuinka monen vastaamattoman nuden jälkeen conversation korvataan",
     )
     parser.add_argument(
         "--run-budget",
         type=int,
-        default=int(os.getenv("OPENHANDS_RUN_BUDGET_SECONDS", "780")),
+        default=_env_int("OPENHANDS_RUN_BUDGET_SECONDS", 780),
         help="--once-ajon aikabudjetti sekunteina (0 = ei rajaa)",
     )
-    parser.add_argument("--resume-wait-seconds", type=int, default=int(os.getenv("OPENHANDS_RESUME_WAIT_SECONDS", "90")))
-    parser.add_argument("--resume-poll-interval", type=int, default=int(os.getenv("OPENHANDS_RESUME_POLL_INTERVAL", "5")))
+    parser.add_argument("--resume-wait-seconds", type=int, default=_env_int("OPENHANDS_RESUME_WAIT_SECONDS", 90))
+    parser.add_argument("--resume-poll-interval", type=int, default=_env_int("OPENHANDS_RESUME_POLL_INTERVAL", 5))
     parser.add_argument(
         "--retry-alert-after",
         type=int,
-        default=int(os.getenv("OPENHANDS_RETRY_ALERT_AFTER", "4")),
+        default=_env_int("OPENHANDS_RETRY_ALERT_AFTER", 4),
         help="Kuinka monen peräkkäisen transientin retryn jälkeen tila on riski",
     )
     parser.add_argument(
@@ -471,8 +482,8 @@ def parse_args():
     parser.add_argument("--dry-run", action="store_true", default=_env_bool("OPENHANDS_DRY_RUN"))
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--discover", action="store_true", default=_env_bool("OPENHANDS_AUTO_DISCOVER"))
-    parser.add_argument("--discover-limit", type=int, default=int(os.getenv("OPENHANDS_DISCOVER_LIMIT", "50")))
-    parser.add_argument("--discover-max-pages", type=int, default=int(os.getenv("OPENHANDS_DISCOVER_MAX_PAGES", "100")))
+    parser.add_argument("--discover-limit", type=int, default=_env_int("OPENHANDS_DISCOVER_LIMIT", 50))
+    parser.add_argument("--discover-max-pages", type=int, default=_env_int("OPENHANDS_DISCOVER_MAX_PAGES", 100))
     parser.add_argument("--no-done-check", action="store_true", default=_env_bool("OPENHANDS_NO_DONE_CHECK"))
     args = parser.parse_args()
     if args.nudge is None:
