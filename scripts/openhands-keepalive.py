@@ -586,7 +586,7 @@ def load_state(path):
             outcome = record.get("outcome")
             try:
                 count = int(record.get("count", 0))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 continue
             if outcome in RETRY_OUTCOMES and count > 0:
                 streaks[conversation_id] = {"outcome": outcome, "count": count}

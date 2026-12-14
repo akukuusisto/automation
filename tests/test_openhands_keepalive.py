@@ -3661,6 +3661,18 @@ class RetryStreakTests(unittest.TestCase):
             with self.assertRaises(MODULE.StateFileError):
                 MODULE.load_state(str(corrupt))
 
+    def test_non_finite_retry_count_is_ignored(self):
+        payload = (
+            '{"version": 2, "retry_streaks": '
+            '{"abc": {"outcome": "resuming", "count": 1e999}}}'
+        )
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = pathlib.Path(tmp_dir) / "state.json"
+            path.write_text(payload, encoding="utf-8")
+            streaks, resume_times = MODULE.load_state(str(path))
+        self.assertEqual(streaks, {})
+        self.assertEqual(resume_times, {})
+
 
 class OutcomeClassificationTests(unittest.TestCase):
     def test_expected_transient_states_are_in_progress_not_risk(self):
