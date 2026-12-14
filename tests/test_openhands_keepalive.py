@@ -3888,6 +3888,12 @@ class RetryStreakTests(unittest.TestCase):
         MODULE.update_retry_streak(streaks, "conv", "running")
         self.assertNotIn(key, streaks)
 
+    def test_budget_exhaustion_preserves_a_retry_streak(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "nudge-retry", "count": 3}}
+        MODULE.update_retry_streak(streaks, "conv", "budget-exhausted")
+        self.assertEqual(streaks[key], {"outcome": "nudge-retry", "count": 3})
+
     def test_cooldown_pause_preserves_a_resuming_streak(self):
         key = MODULE.retry_state_key("conv")
         streaks = {key: {"outcome": "resuming", "count": 2}}
