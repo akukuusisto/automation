@@ -399,14 +399,23 @@ identifiers. API response bodies, exception messages, event payloads, and start-
 error details are never printed. `OPENHANDS_VERBOSE=1` may be used locally but is
 forcibly ignored inside GitHub Actions.
 
+## Configuration check
+
+`--check-config` validates the settings without an API key or an API call. It
+rejects a base URL that is not HTTP(S), has no host, has an invalid port, or
+embeds a username or password. It also rejects malformed
+`OPENHANDS_SKIP_REPOSITORIES` entries before any run. The printed summary
+includes the number of seed IDs, skip IDs, skip repositories, and skip title
+prefixes, so a missing secret is visible without printing any name or ID.
+
 ## Environment variables
 
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENHANDS_API_KEY` | — | required |
-| `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope |
-| `OPENHANDS_SKIP_IDS` | — | conversations to ignore |
-| `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; excluded repositories are never managed |
+| `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope; duplicates are removed case-insensitively |
+| `OPENHANDS_SKIP_IDS` | — | conversations to ignore; matching is case-insensitive |
+| `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; matching is case-insensitive and a malformed entry aborts the run |
 | `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore; prefer a secret, a repository variable is a fallback |
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
 | `OPENHANDS_STALLED_NUDGE` | built-in | override the shorter nudge used after two unanswered nudges in loop mode |
