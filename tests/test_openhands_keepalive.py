@@ -162,6 +162,7 @@ class RecoveryIdempotencyTests(unittest.TestCase):
         MODULE.requests = FakeRequests({
             "items": [{
                 "status": "READY",
+                "app_conversation_id": "conv-1",
                 "selected_repository": "akukuusisto/accounter",
             }]
         })
@@ -170,6 +171,51 @@ class RecoveryIdempotencyTests(unittest.TestCase):
                 "https://app.all-hands.dev",
                 {},
                 "akukuusisto/accounter",
+            )
+        )
+
+    def test_unknown_in_progress_status_blocks_replacement(self):
+        MODULE.requests = FakeRequests({
+            "items": [{
+                "status": "STARTING",
+                "selected_repository": "akukuusisto/battleweave",
+            }]
+        })
+        self.assertTrue(
+            MODULE.has_recent_start_task(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+            )
+        )
+
+    def test_terminal_start_task_does_not_block_replacement(self):
+        MODULE.requests = FakeRequests({
+            "items": [{
+                "status": "ERROR",
+                "selected_repository": "akukuusisto/battleweave",
+            }]
+        })
+        self.assertFalse(
+            MODULE.has_recent_start_task(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+            )
+        )
+
+    def test_ready_without_conversation_does_not_block_replacement(self):
+        MODULE.requests = FakeRequests({
+            "items": [{
+                "status": "READY",
+                "selected_repository": "akukuusisto/battleweave",
+            }]
+        })
+        self.assertFalse(
+            MODULE.has_recent_start_task(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
             )
         )
 
