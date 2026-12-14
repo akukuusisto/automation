@@ -1188,6 +1188,9 @@ def _events_from_payload(payload):
 
 
 def fetch_recent_events(base_url, headers, conversation_id, limit=20):
+    if budget_exhausted():
+        print("  event-haku: run budget ylitetty -> ei haeta")
+        return None
     last_error = None
     for attempt in range(1, GET_RETRY_ATTEMPTS + 1):
         try:
