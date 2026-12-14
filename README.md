@@ -104,6 +104,8 @@ Secrets belong in repository settings, never in this repository:
 
 ## Contributing
 
+- GitHub Actions are pinned to commit SHAs; Dependabot keeps them and the
+  Python dependency current.
 - Work on a branch and open a PR against `main`.
 - Run the full suite before pushing:
   `python3 -m unittest discover -s tests -p 'test_*.py'`.
