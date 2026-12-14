@@ -2089,14 +2089,14 @@ def recover_repository_after_loss(
                 cooldown = True
                 continue
             resumed = try_resume(base_url, headers, sandbox_id, args.dry_run)
-            state["last_resume"][resume_key] = time.time()
-            state.setdefault("resume_keep", set()).add(resume_key)
             if resumed == RESUME_GONE:
                 print(
                     "  fallback: sandbox on kadonnut -> "
                     "jatketaan seuraavaan ehdokkaaseen"
                 )
                 continue
+            state["last_resume"][resume_key] = time.time()
+            state.setdefault("resume_keep", set()).add(resume_key)
             if resumed == RESUME_TRANSIENT:
                 print(
                     "  fallback: resume epäonnistui tilapäisesti -> "
