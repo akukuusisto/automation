@@ -2174,6 +2174,9 @@ def collect_conversation_groups(
     for cid in seed_ids:
         if cid in known_ids:
             continue
+        if cid in skip_ids:
+            print(f"  seed conversation ohitettu skip-listalla: {label_conversation(cid)}")
+            continue
         try:
             item = get_conversation(base_url, headers, cid)
             items.append(item)

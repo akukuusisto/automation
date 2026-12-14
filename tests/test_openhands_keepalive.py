@@ -2336,6 +2336,27 @@ class DiscoveryRobustnessTests(unittest.TestCase):
 
 
 class SeedCollectionTests(unittest.TestCase):
+    def test_skipped_seed_is_not_fetched(self):
+        original = MODULE.get_conversation
+        calls = []
+        try:
+            MODULE.get_conversation = lambda *args: calls.append(args) or {
+                "id": "conversation-1",
+                "selected_repository": "example-org/example-repo",
+            }
+            groups, complete = MODULE.collect_conversation_groups(
+                "https://app.all-hands.dev",
+                {},
+                keepalive_args(discover=False),
+                ["conversation-1"],
+                {"conversation-1"},
+            )
+        finally:
+            MODULE.get_conversation = original
+        self.assertEqual(groups, {})
+        self.assertFalse(complete)
+        self.assertEqual(calls, [])
+
     def test_malformed_seed_lookup_does_not_crash_the_run(self):
         original = MODULE.get_conversation
         try:
