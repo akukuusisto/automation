@@ -2637,6 +2637,38 @@ class _ResumeRequests:
 
 
 class StartConversationPollingTests(unittest.TestCase):
+    def test_unrelated_start_task_cannot_complete_the_poll(self):
+        with patch.object(
+            MODULE.requests,
+            "post",
+            return_value=FakeResponse({"id": "task-1", "status": "WORKING"}),
+        ), patch.object(
+            MODULE.requests,
+            "get",
+            return_value=FakeResponse(
+                [
+                    {
+                        "id": "other",
+                        "status": "READY",
+                        "app_conversation_id": "conv-other",
+                    }
+                ]
+            ),
+        ), patch.object(
+            MODULE.time, "sleep", return_value=None
+        ), patch.object(
+            MODULE, "budget_exhausted", return_value=False
+        ):
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+                poll_attempts=1,
+            )
+        self.assertIsNone(result)
+
     def test_poll_uses_the_requested_start_task(self):
         with patch.object(
             MODULE.requests,

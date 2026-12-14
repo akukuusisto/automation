@@ -1495,11 +1495,13 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                         for task in tasks
                         if isinstance(task, dict) and task.get("id") == task_id
                     ),
-                    tasks[0] if tasks else None,
+                    None,
                 )
             else:
                 item = tasks
             if not isinstance(item, dict):
+                continue
+            if item.get("id") and item.get("id") != task_id:
                 continue
             status = item.get("status")
             conversation_id = item.get("app_conversation_id")
