@@ -1494,7 +1494,6 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
         "title": title,
     }
     task = None
-    last_error = None
     for attempt in range(1, START_RETRY_ATTEMPTS + 1):
         try:
             r = requests.post(
@@ -1521,7 +1520,6 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             task = r.json()
             break
         except RequestsHTTPError as exc:
-            last_error = exc
             status_code = getattr(
                 getattr(exc, "response", None), "status_code", None
             )
@@ -1540,13 +1538,15 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                 )
                 time.sleep(delay)
                 continue
-            raise
+            print(f"  start epäonnistui: {safe_error_label(exc)}")
+            return None
         except RequestsRequestException as exc:
-            last_error = exc
             if attempt >= START_RETRY_ATTEMPTS:
-                raise
+                print(f"  start epäonnistui: {safe_error_label(exc)}")
+                return None
             if budget_exhausted() or START_RETRY_DELAY > budget_remaining():
-                raise
+                print(f"  start epäonnistui: {safe_error_label(exc)}")
+                return None
             print(
                 f"  start: verkkovirhe ({safe_error_label(exc)}) -> "
                 f"uusi yritys {START_RETRY_DELAY:.1f}s kuluttua"
@@ -1556,9 +1556,8 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             print(f"  start epäonnistui: {safe_error_label(exc)}")
             return None
     if task is None:
-        if last_error is not None:
-            raise last_error
-        raise RuntimeError("start retry exhausted")
+        print("  start epäonnistui: yritykset loppuivat")
+        return None
     try:
         task_id = task.get("id")
         conversation_id = task.get("app_conversation_id")
