@@ -1269,6 +1269,9 @@ def try_resume(base_url, headers, sandbox_id, dry_run):
     if dry_run:
         print("  DRY-RUN: resumea ei lähetetty")
         return RESUME_OK
+    if budget_exhausted():
+        print("  resume: run budget ylitetty -> resumea ei lähetetä")
+        return RESUME_TRANSIENT
     try:
         r = requests.post(f"{base_url}/api/v1/sandboxes/{sandbox_id}/resume", headers=headers, timeout=30)
         print(f"  resume -> HTTP {r.status_code}")
@@ -1359,6 +1362,9 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
     if dry_run:
         print("  DRY-RUN: nudgea ei lähetetty")
         return NUDGE_SENT
+    if budget_exhausted():
+        print("  nudge: run budget ylitetty -> nudgea ei lähetetä")
+        return NUDGE_TRANSIENT
 
     payload = {
         "role": "user",
