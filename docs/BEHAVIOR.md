@@ -412,9 +412,9 @@ forcibly ignored inside GitHub Actions.
 | `OPENHANDS_IDLE_TIMEOUT` | `900` | idle seconds before a nudge is considered |
 | `OPENHANDS_MIN_NUDGE_INTERVAL` | `900` | minimum seconds between nudges of the same conversation |
 | `OPENHANDS_MAX_STALLED_NUDGES` | `4` | unanswered nudges before a conversation is treated as stalled |
-| `OPENHANDS_RESUME_COOLDOWN` | `900` | how often a `PAUSED` resume may be retried |
-| `OPENHANDS_RESUME_WAIT_SECONDS` | `90` | how long to wait for a resumed sandbox to reach `RUNNING` |
-| `OPENHANDS_RESUME_POLL_INTERVAL` | `5` | poll interval while waiting for `RUNNING` |
+| `OPENHANDS_RESUME_COOLDOWN` | `900` | how often a `PAUSED` resume may be retried; `0` disables the cooldown, negative is rejected |
+| `OPENHANDS_RESUME_WAIT_SECONDS` | `90` | how long to wait for a resumed sandbox to reach `RUNNING`; must be greater than zero |
+| `OPENHANDS_RESUME_POLL_INTERVAL` | `5` | poll interval while waiting for `RUNNING`; must be greater than zero |
 | `OPENHANDS_RUN_BUDGET_SECONDS` | `780` | wall-clock budget for one `--once` run (`0` disables; negative is rejected) |
 | `OPENHANDS_POLL_INTERVAL` | `120` | seconds between passes in continuous mode; must be greater than zero |
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |

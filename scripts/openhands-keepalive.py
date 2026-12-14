@@ -2255,6 +2255,15 @@ def main():
     if getattr(args, "interval", 120) <= 0:
         print("--interval pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
+    if getattr(args, "resume_cooldown", 900) < 0:
+        print("--resume-cooldown ei voi olla negatiivinen", file=sys.stderr)
+        sys.exit(2)
+    if getattr(args, "resume_wait_seconds", 90) <= 0:
+        print("--resume-wait-seconds pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
+    if getattr(args, "resume_poll_interval", 5) <= 0:
+        print("--resume-poll-interval pit\u00e4\u00e4 olla > 0", file=sys.stderr)
+        sys.exit(2)
     if getattr(args, "run_budget", 0) < 0:
         print("--run-budget ei voi olla negatiivinen", file=sys.stderr)
         sys.exit(2)
