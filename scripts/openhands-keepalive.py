@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import time
+from urllib.parse import urlparse
 
 try:
     import requests
@@ -2432,6 +2433,20 @@ def validate_args(args):
         sys.exit(2)
     if not args.base_url.startswith(("http://", "https://")):
         print("--base-url pitää alkaa http:// tai https://", file=sys.stderr)
+        sys.exit(2)
+    try:
+        parsed_base_url = urlparse(args.base_url)
+    except ValueError:
+        print("--base-url ei ole kelvollinen URL", file=sys.stderr)
+        sys.exit(2)
+    if not parsed_base_url.hostname:
+        print("--base-url ei sisällä palvelimen nimeä", file=sys.stderr)
+        sys.exit(2)
+    if parsed_base_url.username or parsed_base_url.password:
+        print(
+            "--base-url ei saa sisältää käyttäjätunnusta tai salasanaa",
+            file=sys.stderr,
+        )
         sys.exit(2)
     if invalid_skip_repository_entries():
         print(
