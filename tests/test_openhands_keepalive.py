@@ -48,6 +48,12 @@ class ArgumentValidationTests(unittest.TestCase):
                     MODULE.main()
         self.assertEqual(raised.exception.code, 2)
 
+    def test_empty_base_url_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_BASE_URL="")
+
+    def test_non_http_base_url_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_BASE_URL="app.all-hands.dev")
+
     def test_zero_discover_limit_is_rejected(self):
         self._run_main_with_env(OPENHANDS_DISCOVER_LIMIT="0")
 
