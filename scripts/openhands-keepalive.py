@@ -65,7 +65,6 @@ TERMINAL_OUTCOMES = (
     "budget-exhausted",
     "sandbox-replaced",
     "replacement-failed",
-    "replacement-start-skipped",
 )
 NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # Nämä ovat odotettuja välitiloja, jotka seuraava kierros ratkaisee. Ne
@@ -80,6 +79,7 @@ IN_PROGRESS_OUTCOMES = {
     "idle-wait",
     "nudge-retry",
     "resume-retry",
+    "replacement-start-skipped",
 }
 RETRY_OUTCOMES = {"nudge-retry", "resume-retry", "resuming"}
 # Vain nämä lopputilat tarkoittavat että ketju ("stalled->...") todella palasi
@@ -99,7 +99,6 @@ AT_RISK_OUTCOMES = {
     "budget-exhausted",
     "idle-unknown",
     "resume-failed",
-    "replacement-start-skipped",
     "starting-stuck",
     "resuming-stuck",
     "not-running",
