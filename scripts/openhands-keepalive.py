@@ -537,6 +537,24 @@ def resolve_skip_repositories():
     }
 
 
+def invalid_skip_repository_entries(raw=None):
+    """Return skip-list entries that are not shaped like owner/repo.
+
+    The values are returned only for tests and diagnostics; callers must not
+    print them because repository names are redacted from public logs.
+    """
+    raw = os.getenv("OPENHANDS_SKIP_REPOSITORIES", "") if raw is None else raw
+    invalid = []
+    for entry in (raw or "").split(","):
+        value = entry.strip().rstrip("/")
+        if not value:
+            continue
+        parts = value.split("/")
+        if len(parts) != 2 or not parts[0] or not parts[1]:
+            invalid.append(entry.strip())
+    return invalid
+
+
 def resolve_skip_title_prefixes():
     """Return built-in probe prefixes plus optional configured title prefixes."""
     values = list(DEFAULT_SKIP_TITLE_PREFIXES)
@@ -2393,6 +2411,13 @@ def validate_args(args):
         sys.exit(2)
     if not args.base_url.startswith(("http://", "https://")):
         print("--base-url pitää alkaa http:// tai https://", file=sys.stderr)
+        sys.exit(2)
+    if invalid_skip_repository_entries():
+        print(
+            "OPENHANDS_SKIP_REPOSITORIES sisältää virheellisiä merkintöjä "
+            "(odotettu muoto owner/repo)",
+            file=sys.stderr,
+        )
         sys.exit(2)
     if args.idle_timeout <= 0:
         print("--idle-timeout pit\u00e4\u00e4 olla > 0", file=sys.stderr)

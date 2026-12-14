@@ -54,6 +54,23 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_non_http_base_url_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="app.all-hands.dev")
 
+    def test_invalid_skip_repository_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_SKIP_REPOSITORIES="owner/repo/extra")
+
+    def test_valid_skip_repository_entries_are_accepted(self):
+        self.assertEqual(
+            MODULE.invalid_skip_repository_entries(
+                " owner/repo/ , other/repo,"
+            ),
+            [],
+        )
+
+    def test_skip_repository_entries_without_owner_are_rejected(self):
+        self.assertEqual(
+            MODULE.invalid_skip_repository_entries("owner/repo/extra,owner"),
+            ["owner/repo/extra", "owner"],
+        )
+
     def test_zero_discover_limit_is_rejected(self):
         self._run_main_with_env(OPENHANDS_DISCOVER_LIMIT="0")
 
