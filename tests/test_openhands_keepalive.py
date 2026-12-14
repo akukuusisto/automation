@@ -54,6 +54,27 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_non_http_base_url_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="app.all-hands.dev")
 
+    def test_skip_ids_are_case_insensitive(self):
+        with patch.dict(
+            os.environ, {"OPENHANDS_SKIP_IDS": " ABC-123 , Def-456 "}
+        ):
+            self.assertEqual(
+                MODULE.resolve_skip_ids(), {"abc-123", "def-456"}
+            )
+
+    def test_uppercase_skip_id_matches_a_lowercase_conversation(self):
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {
+                    "id": "abc-123",
+                    "selected_repository": "example-org/example-repo",
+                    "sandbox_status": "RUNNING",
+                }
+            ],
+            skip_ids={"ABC-123"},
+        )
+        self.assertEqual(groups, {})
+
     def test_invalid_skip_repository_is_rejected(self):
         self._run_main_with_env(OPENHANDS_SKIP_REPOSITORIES="owner/repo/extra")
 
