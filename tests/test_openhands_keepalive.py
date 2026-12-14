@@ -60,6 +60,9 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_negative_run_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_RUN_BUDGET_SECONDS="-1")
 
+    def test_non_numeric_integer_env_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_IDLE_TIMEOUT="fifteen minutes")
+
     def test_report_json_requires_once(self):
         with patch.dict(
             os.environ,
