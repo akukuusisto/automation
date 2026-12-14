@@ -75,6 +75,8 @@ jobs:
         shell: bash
         run: |
           python3 -m pip install --quiet -r requirements.txt
+      - name: Validate effective configuration
+        run: python3 scripts/openhands-keepalive.py --check-config
       - name: Run keepalive tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
 
