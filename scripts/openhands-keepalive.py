@@ -1735,20 +1735,25 @@ def has_recent_start_task(
         else:
             items = []
 
-        active_statuses = {
-            "WORKING",
-            "WAITING_FOR_SANDBOX",
-            "PREPARING_REPOSITORY",
-            "SETTING_UP_SKILLS",
-            "READY",
+        terminal_statuses = {
+            "ERROR",
+            "FAILED",
+            "CANCELLED",
+            "CANCELED",
+            "COMPLETED",
+            "DONE",
         }
         for task in items:
             if not isinstance(task, dict):
                 continue
             status = str(task.get("status", "")).upper()
+            if not status or status in terminal_statuses:
+                continue
+            # READY without a conversation id is not a usable replacement.
+            if status == "READY" and not task.get("app_conversation_id"):
+                continue
             if (
-                status in active_statuses
-                and normalize_repository_name(_repository_from_start_task(task))
+                normalize_repository_name(_repository_from_start_task(task))
                 == normalize_repository_name(repository)
             ):
                 print(
