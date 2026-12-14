@@ -2199,6 +2199,33 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in items], ["ABC-123"])
         self.assertTrue(items.complete)
 
+    def test_discovery_stops_on_a_page_cycle(self):
+        original = MODULE.requests
+        try:
+            fake = _PagedRequests({
+                None: {
+                    "items": [{"id": "one", "selected_repository": "org/one"}],
+                    "next_page_id": "a",
+                },
+                "a": {
+                    "items": [{"id": "two", "selected_repository": "org/two"}],
+                    "next_page_id": "b",
+                },
+                "b": {
+                    "items": [{"id": "three", "selected_repository": "org/three"}],
+                    "next_page_id": "a",
+                },
+            })
+            MODULE.requests = fake
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=100
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual([item["id"] for item in items], ["one", "two", "three"])
+        self.assertFalse(items.complete)
+        self.assertEqual(fake.calls, 3)
+
     def test_complete_listing_is_marked_complete(self):
         original = MODULE.requests
         try:
