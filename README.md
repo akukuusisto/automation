@@ -34,6 +34,12 @@ python3 -m pip install -r requirements.txt
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
+Check the effective settings without an API key or an API call:
+
+```sh
+python3 scripts/openhands-keepalive.py --check-config
+```
+
 A dry run needs an OpenHands API key and a conversation id (or discovery
 enabled). Do not put the key in a file or a shell history:
 

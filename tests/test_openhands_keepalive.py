@@ -84,6 +84,20 @@ class ArgumentValidationTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
 
 
+class ConfigCheckTests(unittest.TestCase):
+    def test_check_config_prints_without_an_api_key(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print") as printed:
+                    MODULE.main()
+        text = "\n".join(
+            str(call.args[0]) for call in printed.call_args_list if call.args
+        )
+        self.assertIn("effective configuration", text)
+        self.assertIn("api_key: missing", text)
+        self.assertIn("nudge_threshold:", text)
+
+
 class FairRepositoryOrderTests(unittest.TestCase):
     def test_run_number_rotates_priority_without_changing_members(self):
         repositories = ["org/repo-c", "org/repo-a", "org/repo-b"]

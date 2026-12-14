@@ -481,6 +481,11 @@ def parse_args():
     )
     parser.add_argument("--dry-run", action="store_true", default=_env_bool("OPENHANDS_DRY_RUN"))
     parser.add_argument("--once", action="store_true")
+    parser.add_argument(
+        "--check-config",
+        action="store_true",
+        help="Print the effective configuration and exit without calling the API",
+    )
     parser.add_argument("--discover", action="store_true", default=_env_bool("OPENHANDS_AUTO_DISCOVER"))
     parser.add_argument("--discover-limit", type=int, default=_env_int("OPENHANDS_DISCOVER_LIMIT", 50))
     parser.add_argument("--discover-max-pages", type=int, default=_env_int("OPENHANDS_DISCOVER_MAX_PAGES", 100))
@@ -2228,15 +2233,8 @@ def fair_repository_order(repositories, run_number=None, now=None):
     return ordered[offset:] + ordered[:offset]
 
 
-def main():
-    global VERBOSE
-    args = parse_args()
-    # GitHub Actions logs are public; never allow verbose output there.
-    VERBOSE = bool(args.verbose) and os.getenv("GITHUB_ACTIONS", "").lower() != "true"
-    api_key = os.getenv("OPENHANDS_API_KEY", "").strip()
-    if not api_key:
-        print("OPENHANDS_API_KEY puuttuu", file=sys.stderr)
-        sys.exit(2)
+def validate_args(args):
+    """Reject configurations that would make a run unsafe or meaningless."""
     if args.idle_timeout <= 0:
         print("--idle-timeout pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
@@ -2270,10 +2268,55 @@ def main():
     if getattr(args, "report_json", "") and not args.once:
         print("--report-json vaatii --once", file=sys.stderr)
         sys.exit(2)
-    retry_alert_after = getattr(args, "retry_alert_after", 4)
-    if retry_alert_after <= 0:
+    if getattr(args, "retry_alert_after", 4) <= 0:
         print("--retry-alert-after pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
+
+
+def print_effective_config(args):
+    """Print non-secret settings so a deployment can be checked without a run."""
+    print("--- effective configuration ---")
+    print(f"base_url: {args.base_url.rstrip('/')}")
+    print(f"api_key: {'set' if os.getenv('OPENHANDS_API_KEY', '').strip() else 'missing'}")
+    print(f"nudge_mode: {args.nudge_mode}")
+    print(f"once: {bool(args.once)}")
+    print(f"dry_run: {bool(args.dry_run)}")
+    print(f"discover: {bool(args.discover)}")
+    print(f"idle_timeout: {args.idle_timeout}s")
+    print(f"min_nudge_interval: {args.min_nudge_interval}s")
+    print(f"nudge_threshold: {nudge_threshold(args)}s")
+    print(f"max_stalled_nudges: {args.max_stalled_nudges}")
+    print(f"resume_cooldown: {args.resume_cooldown}s")
+    print(f"resume_wait_seconds: {args.resume_wait_seconds}s")
+    print(f"resume_poll_interval: {args.resume_poll_interval}s")
+    print(f"run_budget: {args.run_budget}s")
+    print(f"retry_alert_after: {args.retry_alert_after}")
+    print(f"discover_limit: {args.discover_limit}")
+    print(f"discover_max_pages: {args.discover_max_pages}")
+    print(f"interval: {args.interval}s")
+    print(f"title_sync: {bool(args.title_sync)}")
+    print(f"no_done_check: {bool(args.no_done_check)}")
+    print(f"fail_on_attention: {bool(args.fail_on_attention)}")
+    print(f"fail_on_risk: {bool(args.fail_on_risk)}")
+    print(f"state_file: {args.state_file or '-'}")
+    print(f"report_json: {args.report_json or '-'}")
+
+
+def main():
+    global VERBOSE
+    args = parse_args()
+    # GitHub Actions logs are public; never allow verbose output there.
+    VERBOSE = bool(args.verbose) and os.getenv("GITHUB_ACTIONS", "").lower() != "true"
+    if getattr(args, "check_config", False):
+        validate_args(args)
+        print_effective_config(args)
+        return
+    api_key = os.getenv("OPENHANDS_API_KEY", "").strip()
+    if not api_key:
+        print("OPENHANDS_API_KEY puuttuu", file=sys.stderr)
+        sys.exit(2)
+    validate_args(args)
+    retry_alert_after = getattr(args, "retry_alert_after", 4)
     state_file = getattr(args, "state_file", "")
     dry_run = getattr(args, "dry_run", False)
 
