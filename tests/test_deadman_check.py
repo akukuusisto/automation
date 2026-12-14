@@ -430,7 +430,7 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertIn("Yhtään", proc.stdout)
 
     def test_invalid_max_age_fails(self):
-        for value in ("abc", "0"):
+        for value in ("abc", "0", "00"):
             with self.subTest(value=value):
                 proc = self._run(
                     "|".join(

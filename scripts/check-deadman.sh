@@ -25,13 +25,20 @@ PY
 
 max_age="${MAX_AGE_MINUTES:-45}"
 case "$max_age" in
-  ''|0|*[!0-9]*)
+  ''|*[!0-9]*)
     echo "::error::MAX_AGE_MINUTES must be a positive integer, got '${max_age}'."
     write_summary "### OpenHands keepalive dead-man" "" \
       "**At risk:** invalid MAX_AGE_MINUTES value '${max_age}'."
     exit 1
     ;;
 esac
+max_age=$((10#$max_age))
+if [ "$max_age" -le 0 ]; then
+  echo "::error::MAX_AGE_MINUTES must be a positive integer, got '${MAX_AGE_MINUTES}'."
+  write_summary "### OpenHands keepalive dead-man" "" \
+    "**At risk:** invalid MAX_AGE_MINUTES value '${MAX_AGE_MINUTES}'."
+  exit 1
+fi
 
 # A fork can validate its own dispatch; the canonical repository is the default.
 repo="${GITHUB_REPOSITORY:-akukuusisto/automation}"
