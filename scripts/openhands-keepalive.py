@@ -2442,6 +2442,11 @@ def validate_args(args):
     if not parsed_base_url.hostname:
         print("--base-url ei sisällä palvelimen nimeä", file=sys.stderr)
         sys.exit(2)
+    try:
+        parsed_base_url.port
+    except ValueError:
+        print("--base-url sisältää virheellisen portin", file=sys.stderr)
+        sys.exit(2)
     if parsed_base_url.username or parsed_base_url.password:
         print(
             "--base-url ei saa sisältää käyttäjätunnusta tai salasanaa",
