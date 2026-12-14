@@ -2149,6 +2149,17 @@ class _PermanentHttpRequests:
         raise requests.HTTPError("permanent", response=response)
 
 
+class _PagedRequests:
+    def __init__(self, pages):
+        self.pages = pages
+        self.calls = 0
+
+    def get(self, *args, **kwargs):
+        self.calls += 1
+        page_id = kwargs.get("params", {}).get("page_id")
+        return FakeResponse(self.pages[page_id])
+
+
 class DiscoveryRobustnessTests(unittest.TestCase):
     def tearDown(self):
         MODULE.set_budget_deadline(0.0)
@@ -2167,6 +2178,26 @@ class DiscoveryRobustnessTests(unittest.TestCase):
             MODULE.requests = original
         self.assertEqual([item["id"] for item in items], ["keep-1"])
         self.assertFalse(items.complete)
+
+    def test_discovery_deduplicates_ids_case_insensitively(self):
+        original = MODULE.requests
+        try:
+            MODULE.requests = _PagedRequests({
+                None: {
+                    "items": [{"id": "ABC-123", "selected_repository": "org/one"}],
+                    "next_page_id": "page-2",
+                },
+                "page-2": {
+                    "items": [{"id": "abc-123", "selected_repository": "org/one"}],
+                },
+            })
+            items = MODULE.discover_conversations(
+                "https://app.all-hands.dev", {}, limit=1, max_pages=5
+            )
+        finally:
+            MODULE.requests = original
+        self.assertEqual([item["id"] for item in items], ["ABC-123"])
+        self.assertTrue(items.complete)
 
     def test_complete_listing_is_marked_complete(self):
         original = MODULE.requests

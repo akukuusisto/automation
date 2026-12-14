@@ -986,8 +986,9 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
             if not isinstance(item, dict):
                 continue
             cid = (item.get("id") or "").strip()
-            if cid and cid not in seen:
-                seen.add(cid)
+            key = conversation_id_key(cid)
+            if key and key not in seen:
+                seen.add(key)
                 all_items.append(item)
 
         if not next_page_id:
