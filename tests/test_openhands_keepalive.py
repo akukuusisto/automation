@@ -1294,11 +1294,7 @@ class NudgeRecoveryTests(unittest.TestCase):
         original_budget = MODULE.budget_exhausted
         try:
             MODULE.budget_exhausted = lambda: True
-            with patch.object(
-                MODULE.requests,
-                "post",
-                return_value=FakeResponse({"id": "task-1", "status": "WORKING"}),
-            ):
+            with patch.object(MODULE.requests, "post") as post:
                 result = MODULE.start_conversation(
                     "https://app.all-hands.dev",
                     {},
@@ -1307,6 +1303,7 @@ class NudgeRecoveryTests(unittest.TestCase):
                     False,
                 )
             self.assertEqual(result, "budget-exhausted")
+            post.assert_not_called()
         finally:
             MODULE.budget_exhausted = original_budget
 
