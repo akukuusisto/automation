@@ -3148,6 +3148,16 @@ class TitleSyncTests(unittest.TestCase):
         self.assertFalse(changed)
         self.assertEqual(payloads, [])
 
+    def test_sync_does_not_patch_after_budget_exhausted(self):
+        original_budget = MODULE.budget_exhausted
+        try:
+            MODULE.budget_exhausted = lambda: True
+            changed, payloads = self._sync("old title")
+        finally:
+            MODULE.budget_exhausted = original_budget
+        self.assertFalse(changed)
+        self.assertEqual(payloads, [])
+
     def test_sync_patches_only_the_title_field(self):
         changed, payloads = self._sync("Toolbox: jatka looppia")
         self.assertTrue(changed)
