@@ -951,6 +951,7 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
     """
     all_items = []
     seen = set()
+    seen_page_ids = set()
     complete = True
     page_id = None
     for page in range(1, max_pages + 1):
@@ -972,6 +973,8 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
             complete = False
             break
 
+        if page_id:
+            seen_page_ids.add(page_id)
         if isinstance(payload, dict):
             items = payload.get("items") or payload.get("results") or []
             next_page_id = payload.get("next_page_id")
@@ -993,7 +996,7 @@ def discover_conversations(base_url, headers, limit=50, max_pages=100):
 
         if not next_page_id:
             break
-        if next_page_id == page_id:
+        if next_page_id == page_id or next_page_id in seen_page_ids:
             complete = False
             break
         page_id = next_page_id
