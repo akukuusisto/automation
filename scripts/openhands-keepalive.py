@@ -1863,6 +1863,7 @@ def recover_repository_after_loss(
     resume_retry = False
     resuming = False
     resume_failed = False
+    cooldown = False
     for candidate in candidates[1:]:
         if budget_exhausted():
             print("  fallback: run budget ylitetty -> ei uusia yrityksiä")
@@ -1888,6 +1889,7 @@ def recover_repository_after_loss(
             if time.time() - last_resume < getattr(args, "resume_cooldown", 0):
                 print("  fallback: resume cooldown -> ohitetaan")
                 state.setdefault("resume_keep", set()).add(resume_key)
+                cooldown = True
                 continue
             resumed = try_resume(base_url, headers, sandbox_id, args.dry_run)
             state["last_resume"][resume_key] = time.time()
@@ -1955,6 +1957,14 @@ def recover_repository_after_loss(
     if budget_exhausted():
         print("  fallback: run budget ylitetty ennen korvaavaa conversaatiota")
         return "", "budget-exhausted"
+
+    if cooldown:
+        if has_recent_start_task(
+            base_url, headers, repository, limit=args.discover_limit
+        ):
+            return "", "replacement-start-skipped"
+        print("  fallback: resume cooldown -> odotetaan, ei korvata")
+        return "", "paused"
 
     if resume_failed:
         return "", "resume-failed"

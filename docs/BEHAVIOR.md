@@ -243,7 +243,9 @@ ready. Therefore:
   an older one;
 - a fallback resume uses the same cooldown. Its timestamp is kept in state even
   when the fallback conversation does not become the canonical result, so a
-  failed fallback resume is not retried on every run;
+  failed fallback resume is not retried on every run. A candidate skipped by an
+  active cooldown is reported as `paused` and is not replaced; the next run
+  retries the resume after the cooldown;
 - a transient fallback resume is reported as `resume-retry`, not as a
   replacement problem, so it is retried after the cooldown and escalates after
   repeated failures instead of looking like a new-start issue;
