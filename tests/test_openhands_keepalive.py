@@ -54,6 +54,20 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_non_http_base_url_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="app.all-hands.dev")
 
+    def test_conversation_ids_are_deduplicated_case_insensitively(self):
+        from types import SimpleNamespace
+
+        args = SimpleNamespace(conversation_id=["ABC-123"])
+        with patch.dict(
+            os.environ,
+            {"OPENHANDS_CONVERSATION_IDS": "abc-123, DEF-456"},
+            clear=True,
+        ):
+            self.assertEqual(
+                MODULE.resolve_conversation_ids(args),
+                ["ABC-123", "DEF-456"],
+            )
+
     def test_skip_ids_are_case_insensitive(self):
         with patch.dict(
             os.environ, {"OPENHANDS_SKIP_IDS": " ABC-123 , Def-456 "}
