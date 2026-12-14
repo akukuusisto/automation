@@ -1468,6 +1468,9 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
     if dry_run:
         print(f"  DRY-RUN: uusi conversation -> {label_repository(repository)}")
         return "DRY-RUN"
+    if budget_exhausted():
+        print("  start: run budget ylitetty -> uutta conversationia ei luoda")
+        return "budget-exhausted"
 
     # Myös uusi conversation nimetään repositorion nimellä, jotta otsikosta
     # näkee heti mikä repo on työstössä.
