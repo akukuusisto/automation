@@ -685,6 +685,8 @@ def update_retry_streak(streaks, conversation_id, outcome):
     key = final_outcome(outcome)
     state_key = retry_state_key(conversation_id)
     if key not in RETRY_OUTCOMES:
+        if key == "budget-exhausted":
+            return
         previous = streaks.get(state_key) or {}
         if key == "paused" and previous.get("outcome") in (
             "resuming",
