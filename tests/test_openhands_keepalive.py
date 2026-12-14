@@ -2865,6 +2865,48 @@ class StartConversationPollingTests(unittest.TestCase):
             )
         self.assertIsNone(result)
 
+    def test_transient_poll_error_is_retried(self):
+        class TransientResponse:
+            status_code = 503
+            headers = {}
+
+            def raise_for_status(self):
+                raise MODULE.requests.HTTPError("503", response=self)
+
+        with patch.object(
+            MODULE.requests,
+            "post",
+            return_value=FakeResponse({"id": "task-1", "status": "WORKING"}),
+        ), patch.object(
+            MODULE.requests,
+            "get",
+            side_effect=[
+                TransientResponse(),
+                FakeResponse(
+                    [
+                        {
+                            "id": "task-1",
+                            "status": "READY",
+                            "app_conversation_id": "conv-1",
+                        }
+                    ]
+                ),
+            ],
+        ), patch.object(
+            MODULE.time, "sleep", return_value=None
+        ), patch.object(
+            MODULE, "budget_exhausted", return_value=False
+        ):
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+                poll_attempts=1,
+            )
+        self.assertEqual(result, "conv-1")
+
     def test_unrelated_start_task_cannot_complete_the_poll(self):
         with patch.object(
             MODULE.requests,
