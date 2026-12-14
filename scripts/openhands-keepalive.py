@@ -747,6 +747,8 @@ def parse_updated_at(value: str) -> float:
 
 GET_RETRY_ATTEMPTS = 3
 GET_RETRY_DELAY = 1.0
+START_RETRY_ATTEMPTS = 3
+START_RETRY_DELAY = 2.0
 
 
 def _get_retry_delay(headers=None):
@@ -1491,15 +1493,73 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
         "selected_repository": repository,
         "title": title,
     }
+    task = None
+    last_error = None
+    for attempt in range(1, START_RETRY_ATTEMPTS + 1):
+        try:
+            r = requests.post(
+                f"{base_url}/api/v1/app-conversations",
+                headers=headers,
+                timeout=45,
+                json=payload,
+            )
+            status_code = getattr(r, "status_code", 200)
+            if (
+                status_code in TRANSIENT_STATUSES
+                and attempt < START_RETRY_ATTEMPTS
+            ):
+                delay = _get_retry_delay(getattr(r, "headers", None))
+                if budget_exhausted() or delay > budget_remaining():
+                    r.raise_for_status()
+                print(
+                    f"  start: tilapäinen HTTP {status_code} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            r.raise_for_status()
+            task = r.json()
+            break
+        except RequestsHTTPError as exc:
+            last_error = exc
+            status_code = getattr(
+                getattr(exc, "response", None), "status_code", None
+            )
+            if (
+                status_code in TRANSIENT_STATUSES
+                and attempt < START_RETRY_ATTEMPTS
+            ):
+                delay = _get_retry_delay(
+                    getattr(getattr(exc, "response", None), "headers", None)
+                )
+                if budget_exhausted() or delay > budget_remaining():
+                    raise
+                print(
+                    f"  start: tilapäinen HTTP {status_code} -> "
+                    f"uusi yritys {delay:.1f}s kuluttua"
+                )
+                time.sleep(delay)
+                continue
+            raise
+        except RequestsRequestException as exc:
+            last_error = exc
+            if attempt >= START_RETRY_ATTEMPTS:
+                raise
+            if budget_exhausted() or START_RETRY_DELAY > budget_remaining():
+                raise
+            print(
+                f"  start: verkkovirhe ({safe_error_label(exc)}) -> "
+                f"uusi yritys {START_RETRY_DELAY:.1f}s kuluttua"
+            )
+            time.sleep(START_RETRY_DELAY)
+        except Exception as exc:
+            print(f"  start epäonnistui: {safe_error_label(exc)}")
+            return None
+    if task is None:
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("start retry exhausted")
     try:
-        r = requests.post(
-            f"{base_url}/api/v1/app-conversations",
-            headers=headers,
-            timeout=45,
-            json=payload,
-        )
-        r.raise_for_status()
-        task = r.json()
         task_id = task.get("id")
         conversation_id = task.get("app_conversation_id")
         status = task.get("status")
