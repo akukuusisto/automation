@@ -1700,6 +1700,9 @@ def check_conversation(base_url, headers, conv_id, args, state):
             resume_key = retry_state_key(conv_id)
             last_resume = state["last_resume"].get(resume_key, 0.0)
             if now - last_resume >= args.resume_cooldown:
+                if budget_exhausted():
+                    print("  Resume: run budget ylitetty -> ei yritetä")
+                    return "budget-exhausted"
                 print("  Sandbox PAUSED -> resume...")
                 resumed = try_resume(base_url, headers, sandbox_id, dry_run)
                 state["last_resume"][resume_key] = now
@@ -1773,6 +1776,9 @@ def check_conversation(base_url, headers, conv_id, args, state):
                 idle_for = nudge_after
 
             if idle_for >= nudge_after:
+                if budget_exhausted():
+                    print("  Nudge: run budget ylitetty -> ei lähetetä")
+                    return "budget-exhausted"
                 nudge_text = args.nudge
                 if not args.no_done_check:
                     recent = fetch_recent_events(base_url, headers, conv_id)
@@ -1846,6 +1852,9 @@ def check_conversation(base_url, headers, conv_id, args, state):
                     return "stalled"
                 nudge_text = select_nudge_text(args, recent)
             print(f"  Pys\u00e4htynyt ({execution_status}), {idle_for}s idle -> nudge")
+            if budget_exhausted():
+                print("  Nudge: run budget ylitetty -> ei lähetetä")
+                return "budget-exhausted"
             nudge_result = send_nudge(
                 base_url, headers, conv_id, nudge_text, dry_run, conversation
             )
