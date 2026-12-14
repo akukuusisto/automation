@@ -57,6 +57,15 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_zero_poll_interval_is_rejected(self):
         self._run_main_with_env(OPENHANDS_POLL_INTERVAL="0")
 
+    def test_negative_resume_cooldown_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_RESUME_COOLDOWN="-1")
+
+    def test_zero_resume_wait_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_RESUME_WAIT_SECONDS="0")
+
+    def test_zero_resume_poll_interval_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_RESUME_POLL_INTERVAL="0")
+
     def test_negative_run_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_RUN_BUDGET_SECONDS="-1")
 
