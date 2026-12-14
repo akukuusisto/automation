@@ -261,6 +261,10 @@ ready. Therefore:
   ever asked to work again;
 - a conversation that was *not* past the threshold is only resumed, reported as
   `resumed`, and the next pass decides whether a nudge is due;
+- a `paused` outcome caused by the resume cooldown does not reset an existing
+  `resuming` streak. Otherwise a run interval shorter than the cooldown would
+  reset the count on every other pass and a permanently stuck resume would
+  never escalate to `resuming-stuck`;
 - if the sandbox is still `STARTING` after the resume wait, the outcome is
   `resuming`: the resume request succeeded and the sandbox is still coming up.
   This is an expected in-progress state, not a failure, and the next pass
