@@ -355,15 +355,16 @@ explicit sections:
   classify, so it must not look healthy),
   `net-error`, `error`, `sandbox-missing`, `not-found`, `budget-exhausted`,
   `state-error`, `discovery-incomplete`, `starting-stuck`, `resuming-stuck`,
-  `not-running`, `resume-failed`, `replacement-start-skipped`.
+  `nudge-retry-stuck`, `resume-retry-stuck`, `not-running`, `resume-failed`,
+  `replacement-start-skipped`.
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
 - **In progress** — `starting`, `resuming`, `paused`, `resumed`, `idle-wait`,
-  `nudge-retry`, `resume-retry`. These
-  are expected transient states that the next pass resolves; they are visible in
-  the summary but do not fail the run. Four consecutive `resuming` outcomes
-  escalate to `resuming-stuck`, which is at risk and triggers recovery.
+  `nudge-retry`, `resume-retry`. These are expected transient states that the
+  next pass resolves; they are visible in the summary but do not fail the run.
+  Four consecutive `resuming` outcomes escalate to `resuming-stuck`, which is at
+  risk and triggers recovery.
 
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
 human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
@@ -372,6 +373,18 @@ repository outcome is unresolved. A successfully recovered outcome such as
 Recovered lists only chains that end in a healthy outcome (`nudged`, `done`,
 `running`, or `sandbox-replaced`); chains that end in progress or needing a
 human stay in their own sections.
+
+## Continuous mode
+
+Without `--once`, the script keeps the selected conversations under watch and
+checks them every `OPENHANDS_POLL_INTERVAL` seconds. A lost canonical
+conversation now goes through the same fallback and replacement path as a
+one-shot run. The replacement or fallback conversation is added to the watch
+list, so the loop does not silently drop a repository after recovery. Each pass
+prints the repository, conversation label, and outcome; recovered chains are
+kept active unless they end in `done`, `stalled`, `budget-exhausted`,
+`replacement-failed`, or `replacement-start-skipped`. Continuous mode does not
+rediscover conversations during the same run.
 
 ## Public repository
 

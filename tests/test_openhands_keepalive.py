@@ -3701,6 +3701,80 @@ class RetryStreakTests(unittest.TestCase):
         self.assertEqual(resume_times, {})
 
 
+class ContinuousModeTests(unittest.TestCase):
+    def test_continuous_mode_recovers_a_lost_canonical(self):
+        from types import SimpleNamespace
+
+        class StopContinuous(Exception):
+            pass
+
+        args = SimpleNamespace(
+            once=False,
+            dry_run=False,
+            discover=False,
+            run_budget=0,
+            base_url="https://app.all-hands.dev",
+            idle_timeout=900,
+            min_nudge_interval=900,
+            max_stalled_nudges=4,
+            interval=1,
+            verbose=False,
+            nudge="continue",
+            nudge_mode="loop",
+        )
+        groups = {
+            "org/repo": [
+                {
+                    "id": "canonical",
+                    "selected_repository": "org/repo",
+                    "sandbox_status": "RUNNING",
+                }
+            ]
+        }
+        outcomes = iter(["sandbox-missing", "nudged"])
+
+        with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
+            with patch.object(MODULE, "parse_args", return_value=args):
+                with patch.object(MODULE, "resolve_conversation_ids", return_value=[]):
+                    with patch.object(MODULE, "resolve_skip_ids", return_value=set()):
+                        with patch.object(
+                            MODULE, "resolve_skip_repositories", return_value=set()
+                        ):
+                            with patch.object(
+                                MODULE, "resolve_skip_title_prefixes", return_value=()
+                            ):
+                                with patch.object(
+                                    MODULE,
+                                    "collect_conversation_groups",
+                                    return_value=(groups, True),
+                                ):
+                                    with patch.object(
+                                        MODULE, "register_repository_labels"
+                                    ):
+                                        with patch.object(
+                                            MODULE,
+                                            "check_conversation",
+                                            side_effect=lambda *a, **k: next(outcomes),
+                                        ) as check:
+                                            with patch.object(
+                                                MODULE,
+                                                "recover_repository_after_loss",
+                                                return_value=("new", "sandbox-replaced"),
+                                            ) as recover:
+                                                with patch.object(
+                                                    MODULE.time,
+                                                    "sleep",
+                                                    side_effect=StopContinuous,
+                                                ):
+                                                    with self.assertRaises(
+                                                        StopContinuous
+                                                    ):
+                                                        MODULE.main()
+        self.assertEqual(check.call_count, 2)
+        self.assertEqual(check.call_args_list[1].args[2], "new")
+        recover.assert_called_once()
+
+
 class OutcomeClassificationTests(unittest.TestCase):
     def test_expected_transient_states_are_in_progress_not_risk(self):
         for outcome in ("starting", "resuming", "paused", "resumed", "idle-wait"):

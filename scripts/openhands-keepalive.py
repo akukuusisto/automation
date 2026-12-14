@@ -2447,21 +2447,56 @@ def main():
             sys.exit(4)
         return
 
-    active = [
-        cid for _, cid, outcome in results
-        if cid and not outcome_matches(outcome, TERMINAL_OUTCOMES)
-    ]
+    continuous_terminal = set(TERMINAL_OUTCOMES) - {"sandbox-replaced"}
+    active = {
+        cid: repository
+        for repository, cid, outcome in results
+        if cid and final_outcome(outcome) not in continuous_terminal
+    }
     while active:
         # Continuous local mode keeps the already-selected canonical/fallback
         # conversations alive. It never re-discovers a second conversation for
         # the same repository during the same run.
-        for cid in list(active):
+        for cid, repository in list(active.items()):
             outcome = check_conversation(base_url, headers, cid, args, state)
+            print(
+                f"  {label_repository(repository)}: "
+                f"{label_conversation(cid)} -> {outcome}"
+            )
+            if outcome_matches(outcome, RECOVERY_OUTCOMES):
+                candidates = groups.get(
+                    normalize_repository_name(repository), []
+                )
+                canonical = next(
+                    (
+                        candidate for candidate in candidates
+                        if (candidate.get("id") or "").strip() == cid
+                    ),
+                    {"id": cid},
+                )
+                new_cid, recovery = recover_repository_after_loss(
+                    base_url,
+                    headers,
+                    repository,
+                    order_candidates(canonical, candidates),
+                    args,
+                    state,
+                )
+                print(
+                    f"  {label_repository(repository)}: "
+                    f"{label_conversation(cid)} -> {recovery}"
+                )
+                if new_cid:
+                    active.pop(cid, None)
+                    active[new_cid] = repository
+                elif recovery not in IN_PROGRESS_OUTCOMES:
+                    active.pop(cid, None)
+                continue
             # Sama terminaalilogiikka kuin --once-ajossa: my\u00f6s stalled ja
             # budget-exhausted poistuvat seurannasta sen sijaan ett\u00e4 niit\u00e4
             # t\u00f6n\u00e4ist\u00e4isiin loputtomiin.
-            if outcome_matches(outcome, TERMINAL_OUTCOMES + ("sandbox-missing", "not-found")):
-                active.remove(cid)
+            if final_outcome(outcome) in continuous_terminal:
+                active.pop(cid, None)
         if not active:
             break
         time.sleep(args.interval)
