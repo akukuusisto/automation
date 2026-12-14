@@ -40,6 +40,10 @@ Check the effective settings without an API key or an API call:
 python3 scripts/openhands-keepalive.py --check-config
 ```
 
+The check rejects an invalid base URL and malformed skip-list entries. Its
+summary also shows how many seed IDs and skip entries were loaded, so a
+missing or misnamed secret is visible without printing any name or ID.
+
 A dry run needs an OpenHands API key and a conversation id (or discovery
 enabled). Do not put the key in a file or a shell history:
 
