@@ -3894,6 +3894,12 @@ class ResumeRecoveryTests(unittest.TestCase):
 
 
 class RetryStreakTests(unittest.TestCase):
+    def test_state_key_is_case_insensitive(self):
+        self.assertEqual(
+            MODULE.retry_state_key("ABC-123"),
+            MODULE.retry_state_key("abc-123"),
+        )
+
     def test_incomplete_discovery_keeps_all_streaks(self):
         key = MODULE.retry_state_key("conv")
         streaks = {key: {"outcome": "nudge-retry", "count": 3}}
