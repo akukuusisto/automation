@@ -2800,6 +2800,8 @@ class StartConversationPollingTests(unittest.TestCase):
             MODULE.time, "sleep", return_value=None
         ), patch.object(
             MODULE, "budget_exhausted", return_value=False
+        ), patch.object(
+            MODULE, "has_recent_start_task", return_value=False
         ):
             result = MODULE.start_conversation(
                 "https://app.all-hands.dev",
@@ -2827,6 +2829,8 @@ class StartConversationPollingTests(unittest.TestCase):
             MODULE.time, "sleep", return_value=None
         ), patch.object(
             MODULE, "budget_exhausted", return_value=False
+        ), patch.object(
+            MODULE, "has_recent_start_task", return_value=False
         ):
             result = MODULE.start_conversation(
                 "https://app.all-hands.dev",
@@ -2906,6 +2910,36 @@ class StartConversationPollingTests(unittest.TestCase):
                 poll_attempts=1,
             )
         self.assertEqual(result, "conv-1")
+
+    def test_recent_start_task_blocks_create_retry(self):
+        class TransientResponse:
+            status_code = 503
+            headers = {}
+
+            def raise_for_status(self):
+                raise MODULE.requests.HTTPError("503", response=self)
+
+        with patch.object(
+            MODULE.requests,
+            "post",
+            return_value=TransientResponse(),
+        ), patch.object(
+            MODULE.time, "sleep", return_value=None
+        ), patch.object(
+            MODULE, "budget_exhausted", return_value=False
+        ), patch.object(
+            MODULE, "has_recent_start_task", return_value=True
+        ) as recent:
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+                poll_attempts=1,
+            )
+        self.assertEqual(result, "replacement-start-skipped")
+        self.assertEqual(recent.call_count, 1)
 
     def test_unrelated_start_task_cannot_complete_the_poll(self):
         with patch.object(

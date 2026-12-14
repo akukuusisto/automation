@@ -1511,6 +1511,12 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                 if budget_exhausted() or delay > budget_remaining():
                     print("  start epäonnistui: run budget ylitetty")
                     return None
+                if has_recent_start_task(base_url, headers, repository):
+                    print(
+                        "  start: aiempi start-task löytyy -> "
+                        "ei yritetä uudelleen"
+                    )
+                    return "replacement-start-skipped"
                 print(
                     f"  start: tilapäinen HTTP {status_code} -> "
                     f"uusi yritys {delay:.1f}s kuluttua"
@@ -1534,6 +1540,12 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                 if budget_exhausted() or delay > budget_remaining():
                     print(f"  start epäonnistui: {safe_error_label(exc)}")
                     return None
+                if has_recent_start_task(base_url, headers, repository):
+                    print(
+                        "  start: aiempi start-task löytyy -> "
+                        "ei yritetä uudelleen"
+                    )
+                    return "replacement-start-skipped"
                 print(
                     f"  start: tilapäinen HTTP {status_code} -> "
                     f"uusi yritys {delay:.1f}s kuluttua"
@@ -1549,6 +1561,12 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             if budget_exhausted() or START_RETRY_DELAY > budget_remaining():
                 print(f"  start epäonnistui: {safe_error_label(exc)}")
                 return None
+            if has_recent_start_task(base_url, headers, repository):
+                print(
+                    "  start: aiempi start-task löytyy -> "
+                    "ei yritetä uudelleen"
+                )
+                return "replacement-start-skipped"
             print(
                 f"  start: verkkovirhe ({safe_error_label(exc)}) -> "
                 f"uusi yritys {START_RETRY_DELAY:.1f}s kuluttua"
@@ -2106,6 +2124,8 @@ def recover_repository_after_loss(
     )
     if replacement == "budget-exhausted":
         return "", "budget-exhausted"
+    if replacement == "replacement-start-skipped":
+        return "", "replacement-start-skipped"
     if replacement and replacement != "DRY-RUN":
         state["new_conversations"].add(replacement)
     return replacement or "", "sandbox-replaced" if replacement else "replacement-failed"
