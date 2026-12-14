@@ -113,10 +113,12 @@ making the reset visible.
 `--once` can write a redacted JSON report with `--report-json PATH` or
 `OPENHANDS_REPORT_JSON`; using it without `--once` is rejected. The report is
 written for every `--once` run, including an empty fleet. It has
-`schema_version` 1, `generated_at`, `run_id`, `dry_run`, and one entry per
-repository. Each entry has the repository label, the short conversation label,
-the raw outcome, the final outcome, and the `at_risk` and `needs_human` flags.
-The summary contains totals, recovered count, and outcome counts. The workflow
+`schema_version` 1, `generated_at`, `run_id`, `run_attempt`, `dry_run`, and one
+entry per repository. Each entry has the repository label, the short conversation
+label, the raw outcome, the final outcome, and the `at_risk` and `needs_human`
+flags. The summary contains a single `status` (`at-risk`, `needs-human`,
+`in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts, and
+outcome counts. The workflow
 writes `keepalive-report.json` and uploads it as a
 `keepalive-report-<run_id>` artifact with 14-day retention. A missing report
 fails the upload step, so the contract is enforced. A failed report write is
@@ -356,7 +358,8 @@ sections:
 - **Needs human** — `confirmation` (`waiting_for_confirmation`). This state was
   previously ignored silently, so a conversation blocked on a confirmation looked
   alive while nothing could progress.
-- **In progress** — `starting`, `resuming`, `nudge-retry`, `resume-retry`. These
+- **In progress** — `starting`, `resuming`, `paused`, `resumed`, `idle-wait`,
+  `nudge-retry`, `resume-retry`. These
   are expected transient states that the next pass resolves; they are visible in
   the summary but do not fail the run. Four consecutive `resuming` outcomes
   escalate to `resuming-stuck`, which is at risk and triggers recovery.
