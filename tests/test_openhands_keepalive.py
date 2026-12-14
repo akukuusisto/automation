@@ -2607,6 +2607,27 @@ class SendNudgeFallbackTests(unittest.TestCase):
         finally:
             MODULE.requests = original
 
+    def test_budget_exhausted_does_not_post(self):
+        original_budget = MODULE.budget_exhausted
+        original = MODULE.requests
+        try:
+            MODULE.budget_exhausted = lambda: True
+            fake = _NudgeRequests(200)
+            MODULE.requests = fake
+            ok = MODULE.send_nudge(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                "text",
+                False,
+                self.conversation,
+            )
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.requests = original
+        self.assertEqual(ok, MODULE.NUDGE_TRANSIENT)
+        self.assertEqual(fake.urls, [])
+
     def test_conflict_falls_back_to_runtime_events(self):
         ok, urls = self._send(409)
         self.assertEqual(ok, MODULE.NUDGE_SENT)
@@ -2871,6 +2892,20 @@ class TryResumeTests(unittest.TestCase):
             )
         finally:
             MODULE.requests = original
+
+    def test_budget_exhausted_does_not_post(self):
+        original_budget = MODULE.budget_exhausted
+        original = MODULE.requests
+        try:
+            MODULE.budget_exhausted = lambda: True
+            MODULE.requests = _ResumeRequests(200)
+            result = MODULE.try_resume(
+                "https://app.all-hands.dev", {}, "sandbox-1", False
+            )
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.requests = original
+        self.assertEqual(result, MODULE.RESUME_TRANSIENT)
 
     def test_success_is_ok(self):
         self.assertEqual(self._resume(200), MODULE.RESUME_OK)
