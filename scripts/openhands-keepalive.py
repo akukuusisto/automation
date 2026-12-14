@@ -281,6 +281,9 @@ def sync_conversation_title(
             f"({label_conversation(conversation_id)})"
         )
         return False
+    if budget_exhausted():
+        print("  otsikon päivitys: run budget ylitetty -> ei päivitetä")
+        return False
     try:
         response = requests.patch(
             f"{base_url}/api/v1/app-conversations/{conversation_id}",
