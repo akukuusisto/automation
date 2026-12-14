@@ -3375,6 +3375,12 @@ class RetryStreakTests(unittest.TestCase):
         MODULE.update_retry_streak(streaks, "conv", "paused")
         self.assertEqual(streaks[key], {"outcome": "resuming", "count": 2})
 
+    def test_cooldown_pause_preserves_a_resume_retry_streak(self):
+        key = MODULE.retry_state_key("conv")
+        streaks = {key: {"outcome": "resume-retry", "count": 2}}
+        MODULE.update_retry_streak(streaks, "conv", "paused")
+        self.assertEqual(streaks[key], {"outcome": "resume-retry", "count": 2})
+
     def test_pause_clears_an_unrelated_retry_streak(self):
         key = MODULE.retry_state_key("conv")
         streaks = {key: {"outcome": "nudge-retry", "count": 2}}
