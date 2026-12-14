@@ -165,6 +165,10 @@ class ConfigCheckTests(unittest.TestCase):
         self.assertIn("effective configuration", text)
         self.assertIn("api_key: missing", text)
         self.assertIn("nudge_threshold:", text)
+        self.assertIn("seed_ids: 0", text)
+        self.assertIn("skip_ids: 0", text)
+        self.assertIn("skip_repositories: 0", text)
+        self.assertIn("skip_title_prefixes: 4", text)
 
 
 class FairRepositoryOrderTests(unittest.TestCase):
