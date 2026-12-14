@@ -2040,6 +2040,17 @@ def collect_conversation_groups(
     return groups, fleet_complete
 
 
+def run_status(results):
+    """Return the single status used by the report and the step summary."""
+    if any(final_outcome(row[2]) in AT_RISK_OUTCOMES for row in results):
+        return "at-risk"
+    if any(final_outcome(row[2]) in NEEDS_HUMAN_OUTCOMES for row in results):
+        return "needs-human"
+    if any(final_outcome(row[2]) in IN_PROGRESS_OUTCOMES for row in results):
+        return "in-progress"
+    return "ok" if results else "empty"
+
+
 def write_json_report(results, path, dry_run=False):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
@@ -2058,16 +2069,7 @@ def write_json_report(results, path, dry_run=False):
     in_progress = [
         row for row in results if final_outcome(row[2]) in IN_PROGRESS_OUTCOMES
     ]
-    if at_risk:
-        status = "at-risk"
-    elif needs_human:
-        status = "needs-human"
-    elif in_progress:
-        status = "in-progress"
-    elif results:
-        status = "ok"
-    else:
-        status = "empty"
+    status = run_status(results)
     counts = {}
     for _, _, outcome in results:
         counts[outcome] = counts.get(outcome, 0) + 1
@@ -2147,6 +2149,7 @@ def write_step_summary(results):
         lines.append(
             "Summary: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
         )
+        lines.append(f"Status: `{run_status(results)}`")
 
         at_risk = [
             (r, c, o) for r, c, o in results if final_outcome(o) in AT_RISK_OUTCOMES
