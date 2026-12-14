@@ -346,8 +346,9 @@ ready. Therefore:
 
 ## Observability
 
-The step summary contains the per-repository outcome table plus four explicit
-sections:
+The step summary contains the per-repository outcome table, a single status
+line (`at-risk`, `needs-human`, `in-progress`, `ok`, or `empty`), and four
+explicit sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
   `idle-unknown` (the API returned an execution status the script cannot

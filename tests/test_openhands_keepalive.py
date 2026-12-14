@@ -2347,6 +2347,7 @@ class StepSummaryRedactionTests(unittest.TestCase):
         with open(path, encoding="utf-8") as fh:
             summary = fh.read()
         os.unlink(path)
+        self.assertIn("Status: `at-risk`", summary)
         self.assertIn("At risk (1)", summary)
 
 
@@ -2382,6 +2383,29 @@ class JsonReportTests(unittest.TestCase):
         self.assertNotIn("secret-project", rendered)
         self.assertIn("repo#1", rendered)
         self.assertNotIn("12345678-aaaa", rendered)
+
+    def test_run_status_precedence(self):
+        self.assertEqual(MODULE.run_status([]), "empty")
+        self.assertEqual(
+            MODULE.run_status([("org/one", "deadbeef", "nudged")]), "ok"
+        )
+        self.assertEqual(
+            MODULE.run_status([("org/one", "deadbeef", "paused")]),
+            "in-progress",
+        )
+        self.assertEqual(
+            MODULE.run_status([("org/one", "deadbeef", "confirmation")]),
+            "needs-human",
+        )
+        self.assertEqual(
+            MODULE.run_status(
+                [
+                    ("org/one", "deadbeef", "confirmation"),
+                    ("org/two", "cafebabe", "stalled"),
+                ]
+            ),
+            "at-risk",
+        )
 
     def test_report_status_ok_and_in_progress(self):
         with tempfile.TemporaryDirectory() as tmp:
