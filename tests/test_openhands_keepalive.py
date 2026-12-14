@@ -4111,6 +4111,17 @@ class OutcomeClassificationTests(unittest.TestCase):
                 self.assertIn(outcome, MODULE.IN_PROGRESS_OUTCOMES)
                 self.assertNotIn(outcome, MODULE.AT_RISK_OUTCOMES)
 
+    def test_recent_start_task_skip_is_in_progress_not_risk(self):
+        self.assertIn(
+            "replacement-start-skipped", MODULE.IN_PROGRESS_OUTCOMES
+        )
+        self.assertNotIn(
+            "replacement-start-skipped", MODULE.AT_RISK_OUTCOMES
+        )
+        self.assertNotIn(
+            "replacement-start-skipped", MODULE.TERMINAL_OUTCOMES
+        )
+
     def test_real_failures_remain_risks(self):
         for outcome in (
             "resume-failed",
