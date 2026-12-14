@@ -2838,6 +2838,33 @@ class StartConversationPollingTests(unittest.TestCase):
             )
         self.assertIsNone(result)
 
+    def test_budget_exhausted_transient_create_returns_none(self):
+        class TransientResponse:
+            status_code = 503
+            headers = {}
+
+            def raise_for_status(self):
+                raise MODULE.requests.HTTPError("503", response=self)
+
+        with patch.object(
+            MODULE.requests,
+            "post",
+            return_value=TransientResponse(),
+        ), patch.object(
+            MODULE.time, "sleep", return_value=None
+        ), patch.object(
+            MODULE, "budget_exhausted", side_effect=[False, True]
+        ):
+            result = MODULE.start_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "akukuusisto/battleweave",
+                "continue",
+                False,
+                poll_attempts=1,
+            )
+        self.assertIsNone(result)
+
     def test_unrelated_start_task_cannot_complete_the_poll(self):
         with patch.object(
             MODULE.requests,

@@ -1509,7 +1509,8 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             ):
                 delay = _get_retry_delay(getattr(r, "headers", None))
                 if budget_exhausted() or delay > budget_remaining():
-                    r.raise_for_status()
+                    print("  start epäonnistui: run budget ylitetty")
+                    return None
                 print(
                     f"  start: tilapäinen HTTP {status_code} -> "
                     f"uusi yritys {delay:.1f}s kuluttua"
@@ -1531,7 +1532,8 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                     getattr(getattr(exc, "response", None), "headers", None)
                 )
                 if budget_exhausted() or delay > budget_remaining():
-                    raise
+                    print(f"  start epäonnistui: {safe_error_label(exc)}")
+                    return None
                 print(
                     f"  start: tilapäinen HTTP {status_code} -> "
                     f"uusi yritys {delay:.1f}s kuluttua"
