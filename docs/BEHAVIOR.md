@@ -344,10 +344,12 @@ ready. Therefore:
 
 ## Observability
 
-The step summary contains the per-repository outcome table plus three explicit
+The step summary contains the per-repository outcome table plus four explicit
 sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
+  `idle-unknown` (the API returned an execution status the script cannot
+  classify, so it must not look healthy),
   `net-error`, `error`, `sandbox-missing`, `not-found`, `budget-exhausted`,
   `state-error`, `discovery-incomplete`, `starting-stuck`, `resuming-stuck`,
   `not-running`, `resume-failed`, `replacement-start-skipped`.

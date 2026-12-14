@@ -1817,7 +1817,7 @@ def check_conversation(base_url, headers, conv_id, args, state):
             if nudge_result == NUDGE_TRANSIENT:
                 return "nudge-retry"
             return "nudge-failed"
-        return "unknown"
+        return "idle-unknown"
     except ConversationNotFound:
         print(f"  Conversation {label_conversation(conv_id)} ei en\u00e4\u00e4 l\u00f6ydy -> fallback sallittu")
         return "not-found"
