@@ -612,7 +612,9 @@ def is_ignored_probe_conversation(item, prefixes=None):
 
 def retry_state_key(conversation_id):
     """Hash conversation IDs so the shared cache never contains raw UUIDs."""
-    return hashlib.sha256(conversation_id.encode("utf-8")).hexdigest()
+    return hashlib.sha256(
+        conversation_id_key(conversation_id).encode("utf-8")
+    ).hexdigest()
 
 
 def load_state(path):
