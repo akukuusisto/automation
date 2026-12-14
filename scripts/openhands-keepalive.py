@@ -1577,14 +1577,52 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
                 print("  start-task: run budget ylitetty -> lopetetaan odotus")
                 return "budget-exhausted"
             time.sleep(5)
-            r = requests.get(
-                f"{base_url}/api/v1/app-conversations/start-tasks",
-                headers=headers,
-                params={"ids": task_id},
-                timeout=30,
-            )
-            r.raise_for_status()
-            tasks = r.json()
+            tasks = None
+            for get_attempt in range(1, GET_RETRY_ATTEMPTS + 1):
+                try:
+                    r = requests.get(
+                        f"{base_url}/api/v1/app-conversations/start-tasks",
+                        headers=headers,
+                        params={"ids": task_id},
+                        timeout=30,
+                    )
+                    status_code = getattr(r, "status_code", 200)
+                    if (
+                        status_code in TRANSIENT_STATUSES
+                        and get_attempt < GET_RETRY_ATTEMPTS
+                    ):
+                        delay = _get_retry_delay(getattr(r, "headers", None))
+                        if budget_exhausted() or delay > budget_remaining():
+                            return "budget-exhausted"
+                        time.sleep(delay)
+                        continue
+                    r.raise_for_status()
+                    tasks = r.json()
+                    break
+                except RequestsHTTPError as exc:
+                    status_code = getattr(
+                        getattr(exc, "response", None), "status_code", None
+                    )
+                    if (
+                        status_code in TRANSIENT_STATUSES
+                        and get_attempt < GET_RETRY_ATTEMPTS
+                    ):
+                        delay = _get_retry_delay(
+                            getattr(getattr(exc, "response", None), "headers", None)
+                        )
+                        if budget_exhausted() or delay > budget_remaining():
+                            return "budget-exhausted"
+                        time.sleep(delay)
+                        continue
+                    raise
+                except RequestsRequestException:
+                    if get_attempt >= GET_RETRY_ATTEMPTS:
+                        raise
+                    if budget_exhausted() or GET_RETRY_DELAY > budget_remaining():
+                        return "budget-exhausted"
+                    time.sleep(GET_RETRY_DELAY)
+            if tasks is None:
+                continue
             if isinstance(tasks, list):
                 item = next(
                     (
