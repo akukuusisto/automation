@@ -934,6 +934,45 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.try_resume = original_resume
             MODULE.has_recent_start_task = original_recent
 
+    def test_fallback_cooldown_does_not_start_a_replacement(self):
+        original_recent = MODULE.has_recent_start_task
+        original_start = MODULE.start_conversation
+        try:
+            MODULE.has_recent_start_task = lambda *args, **kwargs: False
+            MODULE.start_conversation = lambda *args, **kwargs: self.fail(
+                "cooldown must wait instead of replacing the conversation"
+            )
+            from types import SimpleNamespace
+            args = SimpleNamespace(
+                dry_run=False,
+                discover_limit=50,
+                nudge="continue",
+                resume_cooldown=900,
+                resume_wait_seconds=90,
+                resume_poll_interval=5,
+            )
+            key = MODULE.retry_state_key("older")
+            state = {
+                "nudges": {},
+                "last_resume": {key: MODULE.time.time() - 10},
+                "new_conversations": set(),
+            }
+            candidates = [
+                {"id": "canonical", "sandbox_status": "MISSING"},
+                {"id": "older", "sandbox_status": "PAUSED", "sandbox_id": "sandbox-older"},
+            ]
+
+            cid, outcome = MODULE.recover_repository_after_loss(
+                "https://app.all-hands.dev", {}, "akukuusisto/battleweave",
+                candidates, args, state,
+            )
+
+            self.assertEqual((cid, outcome), ("", "paused"))
+            self.assertIn(key, state["resume_keep"])
+        finally:
+            MODULE.has_recent_start_task = original_recent
+            MODULE.start_conversation = original_start
+
     def test_fallback_resume_records_cooldown_after_transient_failure(self):
         original_resume = MODULE.try_resume
         original_recent = MODULE.has_recent_start_task
