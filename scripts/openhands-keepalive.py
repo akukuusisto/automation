@@ -1774,6 +1774,9 @@ def has_recent_start_task(
 
 
 def check_conversation(base_url, headers, conv_id, args, state):
+    if budget_exhausted():
+        print("  conversation-tarkistus: run budget ylitetty -> ei haeta")
+        return "budget-exhausted"
     dry_run = args.dry_run
     nudges = state["nudges"].get(conv_id, 0)
     try:

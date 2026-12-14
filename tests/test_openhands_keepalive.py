@@ -3645,6 +3645,26 @@ class ResumeRecoveryTests(unittest.TestCase):
         self.assertEqual(outcome, "resuming")
         self.assertEqual(calls, [])
 
+    def test_budget_exhaustion_before_lookup_skips_the_request(self):
+        original_budget = MODULE.budget_exhausted
+        original_get = MODULE.get_conversation
+        calls = []
+        try:
+            MODULE.budget_exhausted = lambda: True
+            MODULE.get_conversation = lambda *a: calls.append(a) or {}
+            outcome = MODULE.check_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                self._args(),
+                {"nudges": {}, "last_resume": {}, "new_conversations": set()},
+            )
+        finally:
+            MODULE.budget_exhausted = original_budget
+            MODULE.get_conversation = original_get
+        self.assertEqual(outcome, "budget-exhausted")
+        self.assertEqual(calls, [])
+
     def test_budget_exhaustion_before_nudge_is_not_in_progress(self):
         original_budget = MODULE.budget_exhausted
         try:
