@@ -520,7 +520,19 @@ def resolve_conversation_ids(args):
 
 
 def resolve_skip_ids():
-    return {p.strip() for p in os.getenv("OPENHANDS_SKIP_IDS", "").split(",") if p.strip()}
+    return {
+        p.strip().casefold()
+        for p in os.getenv("OPENHANDS_SKIP_IDS", "").split(",")
+        if p.strip()
+    }
+
+
+def is_skipped_conversation_id(conversation_id, skip_ids):
+    """Compare IDs case-insensitively; UUIDs are not case-sensitive."""
+    normalized = (conversation_id or "").strip().casefold()
+    return normalized in {
+        str(value).strip().casefold() for value in (skip_ids or set())
+    }
 
 
 def normalize_repository_name(repository: str) -> str:
@@ -1021,7 +1033,7 @@ def group_conversations_by_repository(
         if normalized_repository in skip_repositories:
             excluded_repositories.add(normalized_repository)
             continue
-        if cid in skip_ids:
+        if is_skipped_conversation_id(cid, skip_ids):
             continue
         groups.setdefault(normalized_repository, []).append(item)
 
@@ -2194,7 +2206,7 @@ def collect_conversation_groups(
     for cid in seed_ids:
         if cid in known_ids:
             continue
-        if cid in skip_ids:
+        if is_skipped_conversation_id(cid, skip_ids):
             print(f"  seed conversation ohitettu skip-listalla: {label_conversation(cid)}")
             continue
         try:
