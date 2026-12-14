@@ -1962,6 +1962,20 @@ class GetConversationRetryTests(unittest.TestCase):
             MODULE.requests = original
         self.assertEqual(fake.calls, 1)
 
+    def test_exhausted_budget_skips_the_request(self):
+        MODULE.set_budget_deadline(MODULE.time.monotonic() - 1)
+        original = MODULE.requests
+        try:
+            fake = _TransientStatusRequests([{"source": "agent", "text": "x"}])
+            MODULE.requests = fake
+            events = MODULE.fetch_recent_events(
+                "https://app.all-hands.dev", {}, "conversation-1"
+            )
+        finally:
+            MODULE.requests = original
+        self.assertIsNone(events)
+        self.assertEqual(fake.calls, 0)
+
     def test_permanent_error_is_not_retried(self):
         original = MODULE.requests
         try:
