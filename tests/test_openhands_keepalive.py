@@ -57,6 +57,9 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_base_url_without_host_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="https://")
 
+    def test_invalid_base_url_port_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_BASE_URL="https://example.com:bad")
+
     def test_base_url_credentials_are_rejected(self):
         self._run_main_with_env(
             OPENHANDS_BASE_URL="https://user:secret@example.com"
