@@ -2372,10 +2372,38 @@ class JsonReportTests(unittest.TestCase):
         self.assertEqual(data["summary"]["total"], 3)
         self.assertEqual(data["summary"]["needs_human"], 1)
         self.assertEqual(data["summary"]["at_risk"], 1)
+        self.assertEqual(data["summary"]["in_progress"], 0)
+        self.assertEqual(data["summary"]["status"], "at-risk")
+        self.assertEqual(data["run_attempt"], os.getenv("GITHUB_RUN_ATTEMPT", ""))
         self.assertEqual(data["results"][0]["conversation"], "12345678")
         self.assertNotIn("secret-project", rendered)
         self.assertIn("repo#1", rendered)
         self.assertNotIn("12345678-aaaa", rendered)
+
+    def test_report_status_ok_and_in_progress(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ok_path = os.path.join(tmp, "ok.json")
+            self.assertIsNone(
+                MODULE.write_json_report(
+                    [("org/one", "deadbeef", "nudged")], ok_path
+                )
+            )
+            with open(ok_path, encoding="utf-8") as fh:
+                ok_data = json.load(fh)
+
+            wait_path = os.path.join(tmp, "wait.json")
+            self.assertIsNone(
+                MODULE.write_json_report(
+                    [("org/one", "deadbeef", "paused")], wait_path
+                )
+            )
+            with open(wait_path, encoding="utf-8") as fh:
+                wait_data = json.load(fh)
+
+        self.assertEqual(ok_data["summary"]["status"], "ok")
+        self.assertEqual(ok_data["summary"]["in_progress"], 0)
+        self.assertEqual(wait_data["summary"]["status"], "in-progress")
+        self.assertEqual(wait_data["summary"]["in_progress"], 1)
 
     def test_report_write_error_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -3636,7 +3664,7 @@ class RetryStreakTests(unittest.TestCase):
 
 class OutcomeClassificationTests(unittest.TestCase):
     def test_expected_transient_states_are_in_progress_not_risk(self):
-        for outcome in ("starting", "resuming"):
+        for outcome in ("starting", "resuming", "paused", "resumed", "idle-wait"):
             with self.subTest(outcome=outcome):
                 self.assertIn(outcome, MODULE.IN_PROGRESS_OUTCOMES)
                 self.assertNotIn(outcome, MODULE.AT_RISK_OUTCOMES)

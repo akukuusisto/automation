@@ -72,7 +72,15 @@ NEEDS_HUMAN_OUTCOMES = {"confirmation"}
 # näytetään yhteenvedossa, mutta eivät kaada ajoa: resume-pyyntö on lähtenyt ja
 # sandbox on vielä STARTING, tai resume/nudge epäonnistui tilapäisesti ja
 # yritetään uudelleen seuraavalla kierroksella.
-IN_PROGRESS_OUTCOMES = {"starting", "resuming", "nudge-retry", "resume-retry"}
+IN_PROGRESS_OUTCOMES = {
+    "starting",
+    "resuming",
+    "paused",
+    "resumed",
+    "idle-wait",
+    "nudge-retry",
+    "resume-retry",
+}
 RETRY_OUTCOMES = {"nudge-retry", "resume-retry", "resuming"}
 # Vain nämä lopputilat tarkoittavat että ketju ("stalled->...") todella palasi
 # terveeksi. In progress- ja needs human -ketjut eivät ole "Recovered".
@@ -2036,6 +2044,19 @@ def write_json_report(results, path, dry_run=False):
         if len(outcome_parts(row[2])) > 1
         and final_outcome(row[2]) in RECOVERED_OUTCOMES
     ]
+    in_progress = [
+        row for row in results if final_outcome(row[2]) in IN_PROGRESS_OUTCOMES
+    ]
+    if at_risk:
+        status = "at-risk"
+    elif needs_human:
+        status = "needs-human"
+    elif in_progress:
+        status = "in-progress"
+    elif results:
+        status = "ok"
+    else:
+        status = "empty"
     counts = {}
     for _, _, outcome in results:
         counts[outcome] = counts.get(outcome, 0) + 1
@@ -2045,6 +2066,7 @@ def write_json_report(results, path, dry_run=False):
             timespec="seconds"
         ),
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
+        "run_attempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
         "dry_run": bool(dry_run),
         "results": [
             {
@@ -2058,9 +2080,11 @@ def write_json_report(results, path, dry_run=False):
             for repository, cid, outcome in results
         ],
         "summary": {
+            "status": status,
             "total": len(results),
             "at_risk": len(at_risk),
             "needs_human": len(needs_human),
+            "in_progress": len(in_progress),
             "recovered": len(recovered),
             "counts": counts,
         },
