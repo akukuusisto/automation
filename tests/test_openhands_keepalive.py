@@ -593,6 +593,31 @@ class NudgeRecoveryTests(unittest.TestCase):
             MODULE.latest_activity_ts = original_activity
             MODULE.send_nudge = original_nudge
 
+    def test_unrecognized_execution_status_is_at_risk(self):
+        original_get = MODULE.get_conversation
+        original_activity = MODULE.latest_activity_ts
+        try:
+            MODULE.get_conversation = lambda *args: {
+                "sandbox_status": "RUNNING",
+                "execution_status": "mystery",
+                "updated_at": "2026-10-01T10:00:00Z",
+                "title": "agent",
+                "sandbox_id": "sandbox-1",
+            }
+            MODULE.latest_activity_ts = lambda *args: MODULE.time.time() - 3600
+            outcome = MODULE.check_conversation(
+                "https://app.all-hands.dev",
+                {},
+                "conversation-1",
+                self._args(),
+                {"nudges": {}, "last_resume": {}, "new_conversations": set()},
+            )
+        finally:
+            MODULE.get_conversation = original_get
+            MODULE.latest_activity_ts = original_activity
+        self.assertEqual(outcome, "idle-unknown")
+        self.assertTrue(MODULE.outcome_matches(outcome, MODULE.AT_RISK_OUTCOMES))
+
     def test_sandbox_error_nudged_when_idle_time_unknown(self):
         """ERROR/error with unmeasurable idle must still be nudged (not idle-unknown)."""
         original_get = MODULE.get_conversation
