@@ -2385,6 +2385,12 @@ def fair_repository_order(repositories, run_number=None, now=None):
 
 def validate_args(args):
     """Reject configurations that would make a run unsafe or meaningless."""
+    if not args.base_url.strip():
+        print("--base-url ei voi olla tyhjä", file=sys.stderr)
+        sys.exit(2)
+    if not args.base_url.startswith(("http://", "https://")):
+        print("--base-url pitää alkaa http:// tai https://", file=sys.stderr)
+        sys.exit(2)
     if args.idle_timeout <= 0:
         print("--idle-timeout pit\u00e4\u00e4 olla > 0", file=sys.stderr)
         sys.exit(2)
