@@ -512,26 +512,31 @@ def resolve_conversation_ids(args):
     if singular:
         ids.append(singular)
     seen, unique = set(), []
-    for x in ids:
-        if x and x not in seen:
-            seen.add(x)
-            unique.append(x)
+    for value in ids:
+        key = conversation_id_key(value)
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(value.strip())
     return unique
+
+
+def conversation_id_key(value):
+    """Normalize a conversation ID for case-insensitive comparison."""
+    return (value or "").strip().casefold()
 
 
 def resolve_skip_ids():
     return {
-        p.strip().casefold()
-        for p in os.getenv("OPENHANDS_SKIP_IDS", "").split(",")
-        if p.strip()
+        conversation_id_key(value)
+        for value in os.getenv("OPENHANDS_SKIP_IDS", "").split(",")
+        if value.strip()
     }
 
 
 def is_skipped_conversation_id(conversation_id, skip_ids):
     """Compare IDs case-insensitively; UUIDs are not case-sensitive."""
-    normalized = (conversation_id or "").strip().casefold()
-    return normalized in {
-        str(value).strip().casefold() for value in (skip_ids or set())
+    return conversation_id_key(conversation_id) in {
+        conversation_id_key(value) for value in (skip_ids or set())
     }
 
 
@@ -2198,13 +2203,13 @@ def collect_conversation_groups(
         fleet_complete = False
 
     known_ids = {
-        (item.get("id") or "").strip()
+        conversation_id_key(item.get("id"))
         for item in items
         if isinstance(item, dict)
     }
 
     for cid in seed_ids:
-        if cid in known_ids:
+        if conversation_id_key(cid) in known_ids:
             continue
         if is_skipped_conversation_id(cid, skip_ids):
             print(f"  seed conversation ohitettu skip-listalla: {label_conversation(cid)}")
@@ -2212,7 +2217,7 @@ def collect_conversation_groups(
         try:
             item = get_conversation(base_url, headers, cid)
             items.append(item)
-            known_ids.add(cid)
+            known_ids.add(conversation_id_key(cid))
         except ConversationNotFound:
             print(
                 f"  seed conversation ei en\u00e4\u00e4 l\u00f6ydy: "
