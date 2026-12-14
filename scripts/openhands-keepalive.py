@@ -631,7 +631,7 @@ def save_state(path, streaks, resume_times):
 def update_retry_streak(streaks, conversation_id, outcome):
     """Count consecutive retries; clear on any other outcome.
 
-    A cooldown ``paused`` between ``resuming`` attempts is part of the same
+    A cooldown ``paused`` between resume attempts is part of the same
     stuck-resume streak. Without this exception a run interval shorter than
     the resume cooldown would reset the count on every other pass, so a
     permanently stuck resume would never escalate.
@@ -642,7 +642,10 @@ def update_retry_streak(streaks, conversation_id, outcome):
     state_key = retry_state_key(conversation_id)
     if key not in RETRY_OUTCOMES:
         previous = streaks.get(state_key) or {}
-        if key == "paused" and previous.get("outcome") == "resuming":
+        if key == "paused" and previous.get("outcome") in (
+            "resuming",
+            "resume-retry",
+        ):
             return
         streaks.pop(state_key, None)
         return
