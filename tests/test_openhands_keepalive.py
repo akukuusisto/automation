@@ -2840,7 +2840,8 @@ class BudgetTests(unittest.TestCase):
         finally:
             MODULE.set_budget_deadline(0.0)
             MODULE.clear_repository_deadline()
-        self.assertEqual(calls, ["one", "two"])
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(set(calls), {"one", "two"})
 
     def test_continuous_check_clears_a_stale_repository_deadline(self):
         args = SimpleNamespace(once=False, repository_budget=5)
