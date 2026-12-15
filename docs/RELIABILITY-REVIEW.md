@@ -3,20 +3,20 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 343 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 345 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#193 added report budgets,
+dependency in the keepalive job, and #179-#194 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
-dry-run, slowest-row, and generated-at output, plus tests that pin the workflow
-contract and the report schema.
+dry-run, a configurable slowest-row count, and generated-at output, plus tests
+that pin the workflow contract and the report schema.
 
 ## Findings
 
 | # | Finding | Evidence | Recommendation | Decision needed |
 |---|---|---|---|---|
-| 1 | The run budget can starve the tail of a large fleet. | `OPENHANDS_RUN_BUDGET_SECONDS=780`; a fallback resume can wait up to 90 s per repository. Eight slow repositories can consume the whole budget. `fair_repository_order()` rotates the first repository, which prevents a permanently fixed tail but does not guarantee every repository is checked each run. | **Addressed in #168**: `OPENHANDS_REPOSITORY_BUDGET_SECONDS` caps one repository and lets the run continue. #180 records `duration_seconds` per repository, and `scripts/report_stats.py` now prints p50/p95/max, discovery and dry-run flags, the five slowest rows, and the generated-at window from one or more reports; the workflow appends that output to the step summary. Collect a few runs before choosing the default. | Choose the default per-repository cap after seeing p95; concurrency remains a separate API-load decision. |
+| 1 | The run budget can starve the tail of a large fleet. | `OPENHANDS_RUN_BUDGET_SECONDS=780`; a fallback resume can wait up to 90 s per repository. Eight slow repositories can consume the whole budget. `fair_repository_order()` rotates the first repository, which prevents a permanently fixed tail but does not guarantee every repository is checked each run. | **Addressed in #168**: `OPENHANDS_REPOSITORY_BUDGET_SECONDS` caps one repository and lets the run continue. #180 records `duration_seconds` per repository, and `scripts/report_stats.py` now prints p50/p95/max, discovery and dry-run flags, the five slowest rows (`--top N`), and the generated-at window from one or more reports; the workflow appends that output to the step summary. Collect a few runs before choosing the default. | Choose the default per-repository cap after seeing p95; concurrency remains a separate API-load decision. |
 | 2 | A `needs-human` state is visible but does not alert. | `OPENHANDS_FAIL_ON_ATTENTION=false` in the workflow; `run_status()` reports `needs-human`, but the job stays green. | Decide whether a confirmation request should fail the run, open an issue, or notify an external channel. | Product/ops decision: a red run is noisy but actionable; a green run hides a blocked agent. |
 | 3 | Retry state depends on `actions/cache`. | The workflow restores `keepalive-state-` with `restore-keys` and saves with a run-specific key. Cache eviction or a failed restore resets retry streaks; the workflow warns but continues. | Keep the warning, or persist state in a dedicated branch/artifact if retry escalation must be exact across evictions. | Decide how much state durability is worth the extra moving part. |
 | 4 | Discovery completeness is reported, but the fleet report has no explicit `discovery_complete` field. | **Addressed in #159**: the report now carries `discovery_complete` alongside the `discovery-incomplete` row. | Keep the field and document it as part of the report contract. | No further decision needed unless a dashboard consumer requires a different shape. |
