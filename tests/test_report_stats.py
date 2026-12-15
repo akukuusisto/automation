@@ -128,6 +128,25 @@ class ReportStatsTests(unittest.TestCase):
                 code = report_stats.main([path, "--json"])
         self.assertEqual(code, 0)
 
+    def test_top_option_limits_slowest(self):
+        payload = self.payload([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--json", "--top", "2"])
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(len(data["slowest"]), 2)
+        self.assertEqual(data["slowest"][0]["duration_seconds"], 7.0)
+        self.assertEqual(data["slowest"][1]["duration_seconds"], 6.0)
+
+    def test_top_rejects_zero(self):
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            report_stats.main(["report.json", "--top", "0"])
+
     def test_main_prints_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
