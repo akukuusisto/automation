@@ -2463,6 +2463,12 @@ def validate_args(args):
             file=sys.stderr,
         )
         sys.exit(2)
+    if parsed_base_url.query or parsed_base_url.fragment:
+        print(
+            "--base-url ei saa sisältää queryä tai fragmenttia",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     if invalid_skip_repository_entries():
         print(
             "OPENHANDS_SKIP_REPOSITORIES sisältää virheellisiä merkintöjä "

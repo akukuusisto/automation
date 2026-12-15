@@ -65,6 +65,16 @@ class ArgumentValidationTests(unittest.TestCase):
             OPENHANDS_BASE_URL="https://user:secret@example.com"
         )
 
+    def test_base_url_with_query_is_rejected(self):
+        self._run_main_with_env(
+            OPENHANDS_BASE_URL="https://example.com?token=1"
+        )
+
+    def test_base_url_with_fragment_is_rejected(self):
+        self._run_main_with_env(
+            OPENHANDS_BASE_URL="https://example.com#section"
+        )
+
     def test_conversation_ids_are_deduplicated_case_insensitively(self):
         from types import SimpleNamespace
 
