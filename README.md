@@ -56,8 +56,8 @@ python3 scripts/openhands-keepalive.py --once --dry-run
 Useful flags and environment variables are documented in
 [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#environment-variables). The most important
 ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
-`OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_FAIL_ON_RISK`, and the repository
-scoping variables below.
+`OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_REPOSITORY_BUDGET_SECONDS`,
+`OPENHANDS_FAIL_ON_RISK`, and the repository scoping variables below.
 
 ### Repository scoping
 
@@ -93,6 +93,9 @@ It keeps new repositories out until they are added explicitly.
 - Every keepalive run writes a redacted `keepalive-report.json` and uploads it
   as a 14-day artifact. The report has a versioned schema and one row per
   repository, so a dashboard can consume it without parsing the log.
+- `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally caps one repository's work
+  in `--once` runs. A slow repository then stops early instead of consuming the
+  whole run budget; the next repository still gets a turn. Zero disables it.
 - Every loop pass reviews **all open PRs in the repository**, not only the
   current agent's. A PR is merged only when its implementation and tests are
   sound, required checks are green, and there are no conflicts or unresolved
