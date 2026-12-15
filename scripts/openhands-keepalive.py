@@ -2544,6 +2544,16 @@ def validate_args(args):
     if not parsed_base_url.hostname:
         print("--base-url ei sisällä palvelimen nimeä", file=sys.stderr)
         sys.exit(2)
+    if parsed_base_url.scheme.lower() != "https" and parsed_base_url.hostname not in (
+        "localhost",
+        "127.0.0.1",
+        "::1",
+    ):
+        print(
+            "--base-url pitää käyttää https:// (paitsi localhostissa)",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     try:
         parsed_base_url.port
     except ValueError:

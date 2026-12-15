@@ -68,6 +68,22 @@ class ArgumentValidationTests(unittest.TestCase):
                 with patch("builtins.print"):
                     MODULE.main()
 
+    def test_plain_http_remote_base_url_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_BASE_URL="http://example.com")
+
+    def test_plain_http_loopback_base_url_is_accepted(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_API_KEY": "test-key",
+                "OPENHANDS_BASE_URL": "http://127.0.0.1:8000",
+            },
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print"):
+                    MODULE.main()
+
     def test_base_url_without_host_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="https://")
 
