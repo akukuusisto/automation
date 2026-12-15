@@ -134,6 +134,11 @@ Secrets belong in repository settings, never in this repository:
   variable is a fallback)
 - `OPENHANDS_NUDGE`
 
+## Operations
+
+See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for dry runs, failure triage,
+credential rotation, and the dead-man alert.
+
 ## Security
 
 Report suspected vulnerabilities or leaked credentials privately; see
