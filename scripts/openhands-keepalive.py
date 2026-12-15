@@ -2432,11 +2432,14 @@ def emit_once_outputs(
     )
     if report_error:
         results.append(("", "", report_error))
-    write_step_summary(results)
+    if excluded_repositories or excluded_probes:
+        write_step_summary(results, excluded_repositories, excluded_probes)
+    else:
+        write_step_summary(results)
     return results
 
 
-def write_step_summary(results):
+def write_step_summary(results, excluded_repositories=0, excluded_probes=0):
     path = os.getenv("GITHUB_STEP_SUMMARY", "")
     if not path:
         return
@@ -2460,6 +2463,11 @@ def write_step_summary(results):
             "Summary: " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items()))
         )
         lines.append(f"Status: `{run_status(results)}`")
+        if excluded_repositories or excluded_probes:
+            lines.append(
+                f"Excluded by scope: {excluded_repositories} repositories, "
+                f"{excluded_probes} probe conversations"
+            )
 
         at_risk = [
             (r, c, o) for r, c, o in results if final_outcome(o) in AT_RISK_OUTCOMES
