@@ -411,8 +411,9 @@ forcibly ignored inside GitHub Actions.
 ## Configuration check
 
 `--check-config` validates the settings without an API key or an API call. It
-rejects a base URL that is not HTTP(S), has no host, has an invalid port,
-embeds a username or password, or carries a query or fragment. It also rejects malformed
+rejects a base URL that is not HTTP(S), uses plain HTTP outside loopback, has no
+host, has an invalid port, embeds a username or password, or carries a query or
+fragment. It also rejects malformed
 `OPENHANDS_SKIP_REPOSITORIES` and `OPENHANDS_ONLY_REPOSITORIES` entries
 before any run. The printed summary includes the number of seed IDs, skip IDs,
 skip repositories, only-repositories, and skip title prefixes, so a missing
@@ -423,6 +424,7 @@ secret is visible without printing any name or ID.
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENHANDS_API_KEY` | — | required |
+| `OPENHANDS_BASE_URL` | `https://app.all-hands.dev` | API base URL; plain HTTP is accepted only for `localhost`, `127.0.0.1`, or `::1` |
 | `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope; duplicates are removed case-insensitively |
 | `OPENHANDS_SKIP_IDS` | — | conversations to ignore; matching is case-insensitive |
 | `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; `owner/*` excludes a whole owner; matching is case-insensitive and a malformed entry aborts the run |
