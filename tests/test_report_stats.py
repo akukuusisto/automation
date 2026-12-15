@@ -104,6 +104,30 @@ class ReportStatsTests(unittest.TestCase):
             data["generated_at"]["last"], "2026-01-02T00:00:00+00:00"
         )
 
+    def test_slowest_is_limited_to_five(self):
+        payload = self.payload([1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0])
+        summary = report_stats.summarize(payload)
+        self.assertEqual(len(summary["slowest"]), 5)
+        self.assertEqual(summary["slowest"][0]["duration_seconds"], 7.0)
+        self.assertEqual(summary["slowest"][-1]["duration_seconds"], 3.0)
+
+    def test_missing_generated_at_is_an_empty_window(self):
+        payload = self.payload([1.0])
+        payload.pop("generated_at")
+        self.assertEqual(report_stats.summarize(payload)["generated_at"], {})
+
+    def test_report_without_schema_version_is_accepted(self):
+        payload = self.payload([1.0])
+        payload.pop("schema_version")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--json"])
+        self.assertEqual(code, 0)
+
     def test_main_prints_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
