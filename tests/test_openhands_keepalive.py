@@ -192,6 +192,20 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_negative_repository_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_REPOSITORY_BUDGET_SECONDS="-1")
 
+    def test_repository_budget_requires_once(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_API_KEY": "test-key",
+                "OPENHANDS_REPOSITORY_BUDGET_SECONDS": "30",
+            },
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive"]):
+                with self.assertRaises(SystemExit) as raised:
+                    MODULE.main()
+        self.assertEqual(raised.exception.code, 2)
+
     def test_non_numeric_integer_env_is_rejected(self):
         self._run_main_with_env(OPENHANDS_IDLE_TIMEOUT="fifteen minutes")
 

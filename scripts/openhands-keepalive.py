@@ -2598,6 +2598,9 @@ def validate_args(args):
     if getattr(args, "repository_budget", 0) < 0:
         print("--repository-budget ei voi olla negatiivinen", file=sys.stderr)
         sys.exit(2)
+    if getattr(args, "repository_budget", 0) > 0 and not getattr(args, "once", False):
+        print("--repository-budget vaatii --once", file=sys.stderr)
+        sys.exit(2)
     if getattr(args, "report_json", "") and not args.once:
         print("--report-json vaatii --once", file=sys.stderr)
         sys.exit(2)
