@@ -134,6 +134,11 @@ Secrets belong in repository settings, never in this repository:
   variable is a fallback)
 - `OPENHANDS_NUDGE`
 
+## Security
+
+Report suspected vulnerabilities or leaked credentials privately; see
+[`SECURITY.md`](SECURITY.md). Do not open a public issue with real IDs or keys.
+
 ## Contributing
 
 - GitHub Actions are pinned to commit SHAs; Dependabot keeps them and the
