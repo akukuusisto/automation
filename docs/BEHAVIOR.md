@@ -120,9 +120,11 @@ written for every `--once` run, including an empty fleet. It has
 `schema_version` 1, `generated_at`, `run_id`, `run_attempt`, `dry_run`,
 `discovery_complete` (`true`, `false`, or `null` when discovery was not
 attempted), `budget` (`run_seconds` and `repository_seconds`, with 0 meaning
-unlimited), and one entry per repository. Each entry has the repository label, the short conversation
-label, the raw outcome, the final outcome, and the `at_risk` and `needs_human`
-flags. The summary contains a single `status` (`at-risk`, `needs-human`,
+unlimited), and one entry per repository. Each entry has the repository label,
+the short conversation label, the raw outcome, the final outcome, the
+`at_risk` and `needs_human` flags, and `duration_seconds` (`null` when the row
+was not timed, otherwise wall-clock seconds spent on that repository). The
+summary contains a single `status` (`at-risk`, `needs-human`,
 `in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts,
 outcome counts, and the number of repositories and probe conversations excluded
 by the scope lists. The workflow
