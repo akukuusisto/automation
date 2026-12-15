@@ -208,6 +208,22 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         with open(summary, encoding="utf-8") as handle:
             return proc, handle.read()
 
+    def test_skip_repository_owner_wildcard_excludes_the_owner(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            proc, summary = self._run_once(
+                tmp_dir,
+                extra_env={"OPENHANDS_SKIP_REPOSITORIES": "org/*"},
+            )
+
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn(
+            "No keepalive conversations remain after exclusions", proc.stdout
+        )
+        self.assertNotIn("repo#", summary)
+        self.assertIn("Status: `empty`", summary)
+
     def test_only_repositories_limits_the_managed_fleet(self):
         import tempfile
 
