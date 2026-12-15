@@ -5,6 +5,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import requests
@@ -187,6 +188,9 @@ class ArgumentValidationTests(unittest.TestCase):
 
     def test_negative_run_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_RUN_BUDGET_SECONDS="-1")
+
+    def test_negative_repository_budget_is_rejected(self):
+        self._run_main_with_env(OPENHANDS_REPOSITORY_BUDGET_SECONDS="-1")
 
     def test_non_numeric_integer_env_is_rejected(self):
         self._run_main_with_env(OPENHANDS_IDLE_TIMEOUT="fifteen minutes")
@@ -2733,6 +2737,7 @@ class SeedCollectionTests(unittest.TestCase):
 class BudgetTests(unittest.TestCase):
     def tearDown(self):
         MODULE.set_budget_deadline(0.0)
+        MODULE.clear_repository_deadline()
 
     def test_expired_budget_is_detected(self):
         MODULE.set_budget_deadline(MODULE.time.monotonic() - 1)
@@ -2742,6 +2747,108 @@ class BudgetTests(unittest.TestCase):
     def test_without_budget_nothing_expires(self):
         MODULE.set_budget_deadline(0.0)
         self.assertFalse(MODULE.budget_exhausted())
+
+    def test_repository_budget_is_the_tighter_deadline(self):
+        with patch.object(MODULE.time, "monotonic", return_value=100.0):
+            MODULE.set_budget_deadline(200.0)
+            MODULE.set_repository_deadline(10)
+        with patch.object(MODULE.time, "monotonic", return_value=105.0):
+            self.assertFalse(MODULE.budget_exhausted())
+            self.assertEqual(MODULE.budget_remaining(), 5.0)
+        with patch.object(MODULE.time, "monotonic", return_value=111.0):
+            self.assertTrue(MODULE.budget_exhausted())
+            self.assertEqual(MODULE.budget_remaining(), 0.0)
+
+    def test_once_check_starts_a_repository_deadline(self):
+        args = SimpleNamespace(once=True, repository_budget=5)
+        with patch.object(MODULE, "set_repository_deadline") as setter:
+            with patch.object(MODULE, "budget_exhausted", return_value=True):
+                outcome = MODULE.check_conversation("", {}, "cid", args, {})
+        self.assertEqual(outcome, "budget-exhausted")
+        setter.assert_called_once_with(5)
+
+    def test_expired_repository_budget_does_not_skip_the_next_repository(self):
+        args = SimpleNamespace(
+            once=True,
+            run_budget=0,
+            repository_budget=1,
+            base_url="https://app.all-hands.dev",
+            idle_timeout=900,
+            min_nudge_interval=900,
+            max_stalled_nudges=4,
+            retry_alert_after=4,
+            state_file="",
+            report_json="",
+            dry_run=True,
+            discover=False,
+            discover_limit=50,
+            discover_max_pages=100,
+            fail_on_attention=False,
+            fail_on_risk=False,
+            nudge_mode="loop",
+            nudge="continue",
+            title_sync=True,
+            verbose=False,
+        )
+        conversations = {
+            "org/one": [{"id": "one", "selected_repository": "org/one"}],
+            "org/two": [{"id": "two", "selected_repository": "org/two"}],
+        }
+        calls = []
+
+        def expire_and_return(base_url, headers, cid, args, state):
+            calls.append(cid)
+            MODULE._REPOSITORY_BUDGET_DEADLINE = MODULE.time.monotonic() - 1
+            return "running"
+
+        MODULE.set_budget_deadline(0.0)
+        try:
+            with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
+                with patch.object(MODULE, "parse_args", return_value=args):
+                    with patch.object(MODULE, "resolve_conversation_ids", return_value=[]):
+                        with patch.object(MODULE, "resolve_skip_ids", return_value=set()):
+                            with patch.object(
+                                MODULE, "resolve_skip_repositories", return_value=set()
+                            ):
+                                with patch.object(
+                                    MODULE, "resolve_only_repositories", return_value=set()
+                                ):
+                                    with patch.object(
+                                        MODULE,
+                                        "resolve_skip_title_prefixes",
+                                        return_value=(),
+                                    ):
+                                        with patch.object(
+                                            MODULE,
+                                            "collect_conversation_groups",
+                                            return_value=(conversations, True),
+                                        ):
+                                            with patch.object(
+                                                MODULE,
+                                                "check_conversation",
+                                                side_effect=expire_and_return,
+                                            ):
+                                                with patch.object(
+                                                    MODULE,
+                                                    "load_state",
+                                                    return_value=({}, {}),
+                                                ):
+                                                    with patch.object(
+                                                        MODULE, "write_step_summary"
+                                                    ):
+                                                        MODULE.main()
+        finally:
+            MODULE.set_budget_deadline(0.0)
+            MODULE.clear_repository_deadline()
+        self.assertEqual(calls, ["one", "two"])
+
+    def test_continuous_check_clears_a_stale_repository_deadline(self):
+        args = SimpleNamespace(once=False, repository_budget=5)
+        with patch.object(MODULE, "clear_repository_deadline") as clearer:
+            with patch.object(MODULE, "budget_exhausted", return_value=True):
+                outcome = MODULE.check_conversation("", {}, "cid", args, {})
+        self.assertEqual(outcome, "budget-exhausted")
+        clearer.assert_called_once_with()
 
 
 class StepSummaryRedactionTests(unittest.TestCase):

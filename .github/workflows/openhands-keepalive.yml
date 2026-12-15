@@ -20,6 +20,8 @@ name: openhands-keepalive
 #                                (owner/* excludes a whole owner)
 #   OPENHANDS_ONLY_REPOSITORIES  optional comma-separated owner/repo allowlist
 #                                (owner/* allows a whole owner)
+#   OPENHANDS_REPOSITORY_BUDGET_SECONDS optional per-repository budget in --once
+#                                (0 or unset = no per-repository limit)
 #   OPENHANDS_SKIP_TITLE_PREFIXES optional comma-separated conversation-title prefixes
 #                                (prefer a secret; a repository variable is a fallback)
 #   OPENHANDS_NUDGE              optional override text
@@ -122,6 +124,7 @@ jobs:
           OPENHANDS_SKIP_IDS: ${{ secrets.OPENHANDS_SKIP_IDS }}
           OPENHANDS_SKIP_REPOSITORIES: ${{ secrets.OPENHANDS_SKIP_REPOSITORIES }}
           OPENHANDS_ONLY_REPOSITORIES: ${{ secrets.OPENHANDS_ONLY_REPOSITORIES }}
+          OPENHANDS_REPOSITORY_BUDGET_SECONDS: ${{ secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS }}
           OPENHANDS_SKIP_TITLE_PREFIXES: ${{ secrets.OPENHANDS_SKIP_TITLE_PREFIXES || vars.OPENHANDS_SKIP_TITLE_PREFIXES }}
           OPENHANDS_NUDGE: ${{ secrets.OPENHANDS_NUDGE }}
           OPENHANDS_NUDGE_MODE: "loop"

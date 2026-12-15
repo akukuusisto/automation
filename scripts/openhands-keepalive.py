@@ -310,6 +310,7 @@ def sync_conversation_title(
 # Vain --once-ajossa (GitHub Actions) k\u00e4yt\u00f6ss\u00e4: pit\u00e4\u00e4 huolen ett\u00e4 ajo
 # ehtii kirjoittaa yhteenvedon ennen jobin timeoutia.
 _BUDGET_DEADLINE = 0.0
+_REPOSITORY_BUDGET_DEADLINE = 0.0
 
 
 def set_budget_deadline(deadline: float) -> None:
@@ -317,14 +318,36 @@ def set_budget_deadline(deadline: float) -> None:
     _BUDGET_DEADLINE = deadline
 
 
+def set_repository_deadline(seconds: int) -> None:
+    """Start a per-repository deadline for the current --once repository."""
+    global _REPOSITORY_BUDGET_DEADLINE
+    _REPOSITORY_BUDGET_DEADLINE = (
+        time.monotonic() + seconds if seconds > 0 else 0.0
+    )
+
+
+def clear_repository_deadline() -> None:
+    global _REPOSITORY_BUDGET_DEADLINE
+    _REPOSITORY_BUDGET_DEADLINE = 0.0
+
+
 def budget_exhausted() -> bool:
-    return bool(_BUDGET_DEADLINE) and time.monotonic() >= _BUDGET_DEADLINE
+    now = time.monotonic()
+    return any(
+        deadline and now >= deadline
+        for deadline in (_BUDGET_DEADLINE, _REPOSITORY_BUDGET_DEADLINE)
+    )
 
 
 def budget_remaining() -> float:
-    if not _BUDGET_DEADLINE:
+    deadlines = [
+        deadline
+        for deadline in (_BUDGET_DEADLINE, _REPOSITORY_BUDGET_DEADLINE)
+        if deadline
+    ]
+    if not deadlines:
         return float("inf")
-    return max(0.0, _BUDGET_DEADLINE - time.monotonic())
+    return max(0.0, min(deadlines) - time.monotonic())
 
 
 DEFAULT_NUDGE_LOOP = (
@@ -439,6 +462,12 @@ def parse_args():
         type=int,
         default=_env_int("OPENHANDS_RUN_BUDGET_SECONDS", 780),
         help="--once-ajon aikabudjetti sekunteina (0 = ei rajaa)",
+    )
+    parser.add_argument(
+        "--repository-budget",
+        type=int,
+        default=_env_int("OPENHANDS_REPOSITORY_BUDGET_SECONDS", 0),
+        help="Yhden repositorion aikabudjetti --once-ajossa (0 = ei rajaa)",
     )
     parser.add_argument("--resume-wait-seconds", type=int, default=_env_int("OPENHANDS_RESUME_WAIT_SECONDS", 90))
     parser.add_argument("--resume-poll-interval", type=int, default=_env_int("OPENHANDS_RESUME_POLL_INTERVAL", 5))
@@ -1869,6 +1898,10 @@ def has_recent_start_task(
 
 
 def check_conversation(base_url, headers, conv_id, args, state):
+    if getattr(args, "once", False) and getattr(args, "repository_budget", 0) > 0:
+        set_repository_deadline(args.repository_budget)
+    else:
+        clear_repository_deadline()
     if budget_exhausted():
         print("  conversation-tarkistus: run budget ylitetty -> ei haeta")
         return "budget-exhausted"
@@ -2562,6 +2595,9 @@ def validate_args(args):
     if getattr(args, "run_budget", 0) < 0:
         print("--run-budget ei voi olla negatiivinen", file=sys.stderr)
         sys.exit(2)
+    if getattr(args, "repository_budget", 0) < 0:
+        print("--repository-budget ei voi olla negatiivinen", file=sys.stderr)
+        sys.exit(2)
     if getattr(args, "report_json", "") and not args.once:
         print("--report-json vaatii --once", file=sys.stderr)
         sys.exit(2)
@@ -2587,6 +2623,7 @@ def print_effective_config(args):
     print(f"resume_wait_seconds: {args.resume_wait_seconds}s")
     print(f"resume_poll_interval: {args.resume_poll_interval}s")
     print(f"run_budget: {args.run_budget}s")
+    print(f"repository_budget: {args.repository_budget}s")
     print(f"retry_alert_after: {args.retry_alert_after}")
     print(f"discover_limit: {args.discover_limit}")
     print(f"discover_max_pages: {args.discover_max_pages}")
@@ -2653,6 +2690,7 @@ def main():
 
     # Aikabudjetti vain --once-ajoon: pit\u00e4\u00e4 huolen ett\u00e4 yhteenveto ehtii
     # synty\u00e4 ennen jobin timeoutia.
+    clear_repository_deadline()
     if args.once and args.run_budget > 0:
         set_budget_deadline(time.monotonic() + args.run_budget)
 
@@ -2741,6 +2779,9 @@ def main():
             f"(first: {label_repository(first_repo)})"
         )
     for repository in repository_order:
+        # A per-repository deadline belongs to the previous iteration; clear it
+        # before the global pre-check so one slow repository cannot skip the tail.
+        clear_repository_deadline()
         if budget_exhausted():
             print(
                 f"  run budget ({args.run_budget}s) ylitetty -> "
