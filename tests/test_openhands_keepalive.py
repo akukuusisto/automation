@@ -3002,6 +3002,31 @@ class StepSummaryRedactionTests(unittest.TestCase):
         self.assertIn("In progress (1)", summary)
         self.assertIn("Needs human (1)", summary)
 
+    def test_summary_records_repository_durations(self):
+        import os
+        import tempfile
+
+        MODULE._REPO_LABELS.clear()
+        handle, path = tempfile.mkstemp(suffix=".md")
+        os.close(handle)
+        original = os.environ.get("GITHUB_STEP_SUMMARY")
+        os.environ["GITHUB_STEP_SUMMARY"] = path
+        try:
+            MODULE.write_step_summary(
+                [("org/one", "deadbeef", "nudged")],
+                durations={"org/one": 12.345},
+            )
+        finally:
+            if original is None:
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            else:
+                os.environ["GITHUB_STEP_SUMMARY"] = original
+        with open(path, encoding="utf-8") as fh:
+            summary = fh.read()
+        os.unlink(path)
+        self.assertIn("Duration", summary)
+        self.assertIn("12.3s", summary)
+
     def test_stalled_conversation_shows_up_at_risk(self):
         import os
         import tempfile
