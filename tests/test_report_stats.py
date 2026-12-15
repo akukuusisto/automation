@@ -19,6 +19,8 @@ class ReportStatsTests(unittest.TestCase):
             "schema_version": 1,
             "summary": {"status": "ok"},
             "budget": {"run_seconds": 780, "repository_seconds": 180},
+            "discovery_complete": True,
+            "dry_run": False,
             "results": [
                 {
                     "repository": f"repo#{index}",
@@ -52,6 +54,8 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(summary["max_seconds"], 30.0)
         self.assertEqual(summary["budget"]["repository_seconds"], 180)
         self.assertEqual(summary["needs_human"], 0)
+        self.assertTrue(summary["discovery_complete"])
+        self.assertFalse(summary["dry_run"])
 
     def test_main_prints_human_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -64,6 +68,8 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("p95_seconds: 12.5s", output.getvalue())
         self.assertIn("repository=180s", output.getvalue())
+        self.assertIn("discovery-complete: true", output.getvalue())
+        self.assertIn("dry-run: false", output.getvalue())
 
     def test_main_merges_multiple_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -73,6 +79,7 @@ class ReportStatsTests(unittest.TestCase):
                 json.dump(self.payload([10.0]), fh)
             second_payload = self.payload([30.0])
             second_payload["summary"]["status"] = "at-risk"
+            second_payload["discovery_complete"] = False
             with open(second, "w", encoding="utf-8") as fh:
                 json.dump(second_payload, fh)
             output = StringIO()
@@ -84,6 +91,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(data["timed"], 2)
         self.assertEqual(data["p95_seconds"], 30.0)
         self.assertEqual(data["status"], "mixed")
+        self.assertEqual(data["discovery_complete"], "mixed")
 
     def test_main_prints_json(self):
         with tempfile.TemporaryDirectory() as tmp:

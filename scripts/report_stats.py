@@ -15,7 +15,7 @@ def percentile(values, percent):
     return ordered[rank - 1]
 
 
-def _summarize(results, status, budget, reports):
+def _summarize(results, status, budget, reports, discovery_complete, dry_run):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
     rows = [row for row in results if isinstance(row, dict)]
@@ -28,6 +28,8 @@ def _summarize(results, status, budget, reports):
     return {
         "reports": reports,
         "status": status,
+        "discovery_complete": discovery_complete,
+        "dry_run": dry_run,
         "repositories": len(results),
         "timed": len(durations),
         "p50_seconds": percentile(durations, 50),
@@ -49,6 +51,8 @@ def summarize(payload):
         (payload.get("summary") or {}).get("status"),
         payload.get("budget"),
         1,
+        payload.get("discovery_complete"),
+        payload.get("dry_run"),
     )
 
 
@@ -69,7 +73,27 @@ def summarize_many(payloads):
             budgets.add(json.dumps(budget, sort_keys=True))
     status = statuses.pop() if len(statuses) == 1 else "mixed"
     budget = json.loads(next(iter(budgets))) if len(budgets) == 1 else {}
-    return _summarize(results, status, budget, len(payloads))
+
+    def flag(key):
+        values = {payload.get(key) for payload in payloads}
+        return values.pop() if len(values) == 1 else "mixed"
+
+    return _summarize(
+        results,
+        status,
+        budget,
+        len(payloads),
+        flag("discovery_complete"),
+        flag("dry_run"),
+    )
+
+
+def _format_flag(value):
+    if value is None:
+        return "unknown"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
 
 
 def main(argv=None):
@@ -98,6 +122,8 @@ def main(argv=None):
 
     print(f"reports: {summary['reports']}")
     print(f"status: {summary['status']}")
+    print(f"discovery-complete: {_format_flag(summary['discovery_complete'])}")
+    print(f"dry-run: {_format_flag(summary['dry_run'])}")
     print(f"repositories: {summary['repositories']}")
     print(f"timed: {summary['timed']}")
     for key in ("p50_seconds", "p95_seconds", "max_seconds"):

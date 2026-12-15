@@ -368,9 +368,10 @@ column when the rows were timed), a single status line (`at-risk`,
 probe conversations excluded by the scope lists, and four explicit sections:
 
 `scripts/report_stats.py keepalive-report.json` summarizes a downloaded report:
-timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, and the
-configured budgets. Pass several report paths to pool runs; the status becomes
-`mixed` when they differ. Add `--json` for machine output. This is the
+timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, discovery
+completeness, dry-run state, and the configured budgets. Pass several report
+paths to pool runs; status and flags become `mixed` when they differ. Add
+`--json` for machine output. This is the
 measurement step the reliability review asks for before choosing a
 per-repository default.
 
