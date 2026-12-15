@@ -54,6 +54,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(summary["max_seconds"], 30.0)
         self.assertEqual(summary["budget"]["repository_seconds"], 180)
         self.assertEqual(summary["needs_human"], 0)
+        self.assertEqual(summary["slowest"][0]["duration_seconds"], 30.0)
         self.assertTrue(summary["discovery_complete"])
         self.assertFalse(summary["dry_run"])
 
@@ -70,6 +71,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("repository=180s", output.getvalue())
         self.assertIn("discovery-complete: true", output.getvalue())
         self.assertIn("dry-run: false", output.getvalue())
+        self.assertIn("slowest:", output.getvalue())
 
     def test_main_merges_multiple_reports(self):
         with tempfile.TemporaryDirectory() as tmp:

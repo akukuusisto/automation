@@ -19,11 +19,20 @@ def _summarize(results, status, budget, reports, discovery_complete, dry_run):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
     rows = [row for row in results if isinstance(row, dict)]
-    durations = [
-        float(row["duration_seconds"])
+    timed = [
+        (float(row["duration_seconds"]), row)
         for row in rows
         if isinstance(row.get("duration_seconds"), (int, float))
         and not isinstance(row.get("duration_seconds"), bool)
+    ]
+    durations = [duration for duration, _ in timed]
+    slowest = [
+        {
+            "repository": row.get("repository", ""),
+            "duration_seconds": duration,
+            "outcome": row.get("outcome", ""),
+        }
+        for duration, row in sorted(timed, key=lambda item: item[0], reverse=True)[:5]
     ]
     return {
         "reports": reports,
@@ -39,6 +48,7 @@ def _summarize(results, status, budget, reports, discovery_complete, dry_run):
             1 for row in rows if row.get("outcome") == "budget-exhausted"
         ),
         "needs_human": sum(1 for row in rows if row.get("needs_human") is True),
+        "slowest": slowest,
         "budget": budget if isinstance(budget, dict) else {},
     }
 
@@ -131,6 +141,13 @@ def main(argv=None):
         print(f"{key}: {'-' if value is None else f'{value:.1f}s'}")
     print(f"budget-exhausted: {summary['budget_exhausted']}")
     print(f"needs-human: {summary['needs_human']}")
+    if summary["slowest"]:
+        print("slowest:")
+        for row in summary["slowest"]:
+            print(
+                f"  {row['repository'] or '-'} "
+                f"{row['duration_seconds']:.1f}s {row['outcome']}"
+            )
     if summary["budget"]:
         print(
             "budget: "
