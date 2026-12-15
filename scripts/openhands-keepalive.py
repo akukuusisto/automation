@@ -557,6 +557,10 @@ def resolve_skip_repositories():
 
 def repository_matches_entries(repository, entries):
     """Match an exact owner/repo entry or an owner-wide ``owner/*`` entry."""
+    repository = normalize_repository_name(repository)
+    entries = {
+        normalize_repository_name(entry) for entry in (entries or ())
+    }
     if repository in entries:
         return True
     owner = repository.split("/", 1)[0]

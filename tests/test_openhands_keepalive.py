@@ -503,7 +503,7 @@ class RepositorySelectionTests(unittest.TestCase):
 
     def test_skip_repository_wildcard_only_matches_a_whole_owner(self):
         self.assertTrue(
-            MODULE.is_repository_skipped("org/repo", {"org/*"})
+            MODULE.is_repository_skipped("Org/Repo", {"ORG/*"})
         )
         self.assertFalse(
             MODULE.is_repository_skipped("other/repo", {"org/*"})
