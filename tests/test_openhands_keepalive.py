@@ -140,6 +140,15 @@ class ArgumentValidationTests(unittest.TestCase):
             [],
         )
 
+    def test_only_repository_invalid_entries_are_rejected(self):
+        self.assertEqual(
+            MODULE.invalid_only_repository_entries("owner/repo/extra, */repo"),
+            ["owner/repo/extra", "*/repo"],
+        )
+
+    def test_only_repository_invalid_entry_aborts_main(self):
+        self._run_main_with_env(OPENHANDS_ONLY_REPOSITORIES="owner/repo/extra")
+
     def test_skip_repository_partial_wildcard_is_rejected(self):
         self.assertEqual(
             MODULE.invalid_skip_repository_entries("org/re*po, */repo"),
@@ -209,6 +218,7 @@ class ConfigCheckTests(unittest.TestCase):
         self.assertIn("seed_ids: 0", text)
         self.assertIn("skip_ids: 0", text)
         self.assertIn("skip_repositories: 0", text)
+        self.assertIn("only_repositories: 0", text)
         self.assertIn("skip_title_prefixes: 4", text)
 
 
@@ -218,6 +228,7 @@ class ConfigCheckTests(unittest.TestCase):
             "OPENHANDS_CONVERSATION_IDS": "secret-seed-id",
             "OPENHANDS_SKIP_IDS": "secret-skip-id",
             "OPENHANDS_SKIP_REPOSITORIES": "secret-org/secret-repo",
+            "OPENHANDS_ONLY_REPOSITORIES": "secret-org/only-repo",
             "OPENHANDS_SKIP_TITLE_PREFIXES": "secret-probe",
         }
         with patch.dict(os.environ, secrets, clear=True):
@@ -233,6 +244,7 @@ class ConfigCheckTests(unittest.TestCase):
         self.assertIn("seed_ids: 1", text)
         self.assertIn("skip_ids: 1", text)
         self.assertIn("skip_repositories: 1", text)
+        self.assertIn("only_repositories: 1", text)
         self.assertIn("skip_title_prefixes: 5", text)
 
     def test_check_config_counts_configured_lists(self):
@@ -418,6 +430,49 @@ class RepositorySelectionTests(unittest.TestCase):
                 MODULE.resolve_skip_repositories(),
                 {"example-org/skip-this-repo", "org/example"},
             )
+
+    def test_only_repositories_resolves_optional_environment_secret(self):
+        with patch.dict(
+            "os.environ",
+            {
+                "OPENHANDS_ONLY_REPOSITORIES":
+                    " Example-Org/One , other-org/*/ , , "
+            },
+        ):
+            self.assertEqual(
+                MODULE.resolve_only_repositories(),
+                {"example-org/one", "other-org/*"},
+            )
+
+    def test_only_repositories_excludes_unlisted_repositories(self):
+        excluded = set()
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {"id": "allowed", "selected_repository": "org/allowed"},
+                {"id": "other", "selected_repository": "org/other"},
+                {"id": "outside", "selected_repository": "other/allowed"},
+            ],
+            only_repositories={"ORG/ALLOWED"},
+            excluded_repositories=excluded,
+        )
+        self.assertEqual(groups["org/allowed"][0]["id"], "allowed")
+        self.assertEqual(
+            excluded, {"org/other", "other/allowed"}
+        )
+
+    def test_only_repositories_owner_wildcard_keeps_the_whole_owner(self):
+        excluded = set()
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {"id": "one", "selected_repository": "org/one"},
+                {"id": "two", "selected_repository": "org/two"},
+                {"id": "other", "selected_repository": "other/one"},
+            ],
+            only_repositories={"org/*"},
+            excluded_repositories=excluded,
+        )
+        self.assertEqual(set(groups), {"org/one", "org/two"})
+        self.assertEqual(excluded, {"other/one"})
 
     def test_skip_repository_owner_wildcard_excludes_every_repo_under_it(self):
         excluded = set()
