@@ -4,7 +4,7 @@ import os
 import pathlib
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "report_stats.py"
@@ -95,6 +95,17 @@ class ReportStatsTests(unittest.TestCase):
                 code = report_stats.main([path, "--json"])
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["timed"], 2)
+
+    def test_non_object_report_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump([], fh)
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                code = report_stats.main([path])
+        self.assertEqual(code, 2)
+        self.assertIn("not a JSON object", stderr.getvalue())
 
     def test_invalid_report_fails(self):
         with tempfile.TemporaryDirectory() as tmp:

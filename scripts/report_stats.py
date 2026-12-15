@@ -42,6 +42,8 @@ def _summarize(results, status, budget, reports):
 
 
 def summarize(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("report is not a JSON object")
     return _summarize(
         payload.get("results"),
         (payload.get("summary") or {}).get("status"),
@@ -55,6 +57,8 @@ def summarize_many(payloads):
     statuses = set()
     budgets = set()
     for payload in payloads:
+        if not isinstance(payload, dict):
+            raise ValueError("report is not a JSON object")
         rows = payload.get("results")
         if not isinstance(rows, list):
             raise ValueError("report has no results list")
