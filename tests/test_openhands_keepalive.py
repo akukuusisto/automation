@@ -212,6 +212,29 @@ class ConfigCheckTests(unittest.TestCase):
         self.assertIn("skip_title_prefixes: 4", text)
 
 
+    def test_check_config_never_prints_configured_values(self):
+        secrets = {
+            "OPENHANDS_API_KEY": "super-secret-api-key",
+            "OPENHANDS_CONVERSATION_IDS": "secret-seed-id",
+            "OPENHANDS_SKIP_IDS": "secret-skip-id",
+            "OPENHANDS_SKIP_REPOSITORIES": "secret-org/secret-repo",
+            "OPENHANDS_SKIP_TITLE_PREFIXES": "secret-probe",
+        }
+        with patch.dict(os.environ, secrets, clear=True):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print") as printed:
+                    MODULE.main()
+        text = "\n".join(
+            str(call.args[0]) for call in printed.call_args_list if call.args
+        )
+        for value in secrets.values():
+            self.assertNotIn(value, text)
+        self.assertIn("api_key: set", text)
+        self.assertIn("seed_ids: 1", text)
+        self.assertIn("skip_ids: 1", text)
+        self.assertIn("skip_repositories: 1", text)
+        self.assertIn("skip_title_prefixes: 5", text)
+
     def test_check_config_counts_configured_lists(self):
         with patch.dict(
             os.environ,
