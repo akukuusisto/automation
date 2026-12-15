@@ -91,8 +91,9 @@ It keeps new repositories out until they are added explicitly.
   merged.
 - `task` mode still stops on `DONE`.
 - Every keepalive run writes a redacted `keepalive-report.json` and uploads it
-  as a 14-day artifact. The report has a versioned schema and one row per
-  repository, so a dashboard can consume it without parsing the log.
+  as a 14-day artifact. The report has a versioned schema, one row per managed
+  repository, and counts for repositories and probe conversations excluded by
+  the scope lists, so a dashboard can consume it without parsing the log.
 - `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally caps one repository's work
   in `--once` runs. A slow repository then stops early instead of consuming the
   whole run budget; the next repository still gets a turn. Zero disables it;

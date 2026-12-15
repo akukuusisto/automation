@@ -2349,7 +2349,10 @@ def run_status(results):
     return "ok" if results else "empty"
 
 
-def write_json_report(results, path, dry_run=False, discovery_complete=None):
+def write_json_report(
+    results, path, dry_run=False, discovery_complete=None,
+    excluded_repositories=0, excluded_probes=0,
+):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
         return None
@@ -2398,6 +2401,8 @@ def write_json_report(results, path, dry_run=False, discovery_complete=None):
             "needs_human": len(needs_human),
             "in_progress": len(in_progress),
             "recovered": len(recovered),
+            "excluded_repositories": int(excluded_repositories),
+            "excluded_probes": int(excluded_probes),
             "counts": counts,
         },
     }
@@ -2413,12 +2418,17 @@ def write_json_report(results, path, dry_run=False, discovery_complete=None):
         return "report-error"
 
 
-def emit_once_outputs(results, args, discovery_complete=None):
+def emit_once_outputs(
+    results, args, discovery_complete=None, excluded_repositories=0,
+    excluded_probes=0,
+):
     report_error = write_json_report(
         results,
         getattr(args, "report_json", ""),
         dry_run=getattr(args, "dry_run", False),
         discovery_complete=discovery_complete,
+        excluded_repositories=excluded_repositories,
+        excluded_probes=excluded_probes,
     )
     if report_error:
         results.append(("", "", report_error))
@@ -2723,7 +2733,10 @@ def main():
                 results = []
                 if getattr(args, "discover", False) and not fleet_complete:
                     results.append(("", "", "discovery-incomplete"))
-                results = emit_once_outputs(results, args, discovery_complete)
+                results = emit_once_outputs(
+                    results, args, discovery_complete,
+                    len(excluded_repositories), len(excluded_probe_ids),
+                )
                 if results and getattr(args, "fail_on_risk", False):
                     print(
                         "  discovery on puutteellinen eik\u00e4 yht\u00e4\u00e4n "
@@ -2829,7 +2842,10 @@ def main():
             results.append(("", "", "state-error"))
 
     if args.once:
-        results = emit_once_outputs(results, args, discovery_complete)
+        results = emit_once_outputs(
+            results, args, discovery_complete,
+            len(excluded_repositories), len(excluded_probe_ids),
+        )
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:
             print(

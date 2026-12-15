@@ -240,6 +240,27 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         self.assertIn("Summary: dry-nudge=1", summary)
         self.assertIn("Status: `ok`", summary)
 
+    def test_report_counts_repositories_excluded_by_the_allowlist(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            report = os.path.join(tmp_dir, "report.json")
+            proc, summary = self._run_once(
+                tmp_dir,
+                extra_env={
+                    "OPENHANDS_ONLY_REPOSITORIES": "org/alpha",
+                    "OPENHANDS_REPORT_JSON": report,
+                },
+            )
+            with open(report, encoding="utf-8") as handle:
+                data = json.load(handle)
+
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(data["summary"]["total"], 1)
+        self.assertEqual(data["summary"]["excluded_repositories"], 3)
+        self.assertEqual(data["summary"]["excluded_probes"], 0)
+        self.assertIn("Status: `ok`", summary)
+
     def test_once_run_behaves_as_documented(self):
         import tempfile
 

@@ -3007,6 +3007,21 @@ class JsonReportTests(unittest.TestCase):
         self.assertIn("repo#1", rendered)
         self.assertNotIn("12345678-aaaa", rendered)
 
+    def test_report_records_excluded_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            error = MODULE.write_json_report(
+                [],
+                path,
+                excluded_repositories=2,
+                excluded_probes=1,
+            )
+            self.assertIsNone(error)
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        self.assertEqual(data["summary"]["excluded_repositories"], 2)
+        self.assertEqual(data["summary"]["excluded_probes"], 1)
+
     def test_run_status_precedence(self):
         self.assertEqual(MODULE.run_status([]), "empty")
         self.assertEqual(
