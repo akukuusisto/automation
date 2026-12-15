@@ -187,6 +187,29 @@ class ConfigCheckTests(unittest.TestCase):
         self.assertIn("skip_title_prefixes: 4", text)
 
 
+    def test_check_config_counts_configured_lists(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_CONVERSATION_IDS": "seed-1,SEED-1,seed-2",
+                "OPENHANDS_SKIP_IDS": "skip-1,SKIP-1",
+                "OPENHANDS_SKIP_REPOSITORIES": "Org/One, org/two/",
+                "OPENHANDS_SKIP_TITLE_PREFIXES": "probe-one,probe-two",
+            },
+            clear=True,
+        ):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print") as printed:
+                    MODULE.main()
+        text = "\n".join(
+            str(call.args[0]) for call in printed.call_args_list if call.args
+        )
+        self.assertIn("seed_ids: 2", text)
+        self.assertIn("skip_ids: 1", text)
+        self.assertIn("skip_repositories: 2", text)
+        self.assertIn("skip_title_prefixes: 6", text)
+
+
 class FairRepositoryOrderTests(unittest.TestCase):
     def test_run_number_rotates_priority_without_changing_members(self):
         repositories = ["org/repo-c", "org/repo-a", "org/repo-b"]
