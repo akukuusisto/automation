@@ -555,6 +555,14 @@ def resolve_skip_repositories():
     }
 
 
+def is_repository_skipped(repository, skip_repositories):
+    """Match an exact owner/repo entry or an owner-wide ``owner/*`` entry."""
+    if repository in skip_repositories:
+        return True
+    owner = repository.split("/", 1)[0]
+    return f"{owner}/*" in skip_repositories
+
+
 def invalid_skip_repository_entries(raw=None):
     """Return skip-list entries that are not shaped like owner/repo.
 
@@ -574,6 +582,7 @@ def invalid_skip_repository_entries(raw=None):
             or not parts[1].strip()
             or parts[0] != parts[0].strip()
             or parts[1] != parts[1].strip()
+            or ("*" in value and (parts[0] == "*" or parts[1] != "*"))
         ):
             invalid.append(entry.strip())
     return invalid
@@ -1048,7 +1057,7 @@ def group_conversations_by_repository(
                 excluded_probe_ids.add(cid)
             print("  probe/test conversation excluded by title prefix")
             continue
-        if normalized_repository in skip_repositories:
+        if is_repository_skipped(normalized_repository, skip_repositories):
             excluded_repositories.add(normalized_repository)
             continue
         if is_skipped_conversation_id(cid, skip_ids):

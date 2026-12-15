@@ -134,6 +134,18 @@ class ArgumentValidationTests(unittest.TestCase):
             [],
         )
 
+    def test_skip_repository_owner_wildcard_is_accepted(self):
+        self.assertEqual(
+            MODULE.invalid_skip_repository_entries("org/*, other/repo"),
+            [],
+        )
+
+    def test_skip_repository_partial_wildcard_is_rejected(self):
+        self.assertEqual(
+            MODULE.invalid_skip_repository_entries("org/re*po, */repo"),
+            ["org/re*po", "*/repo"],
+        )
+
     def test_skip_repository_entries_without_owner_are_rejected(self):
         self.assertEqual(
             MODULE.invalid_skip_repository_entries("owner/repo/extra,owner"),
@@ -383,6 +395,44 @@ class RepositorySelectionTests(unittest.TestCase):
                 MODULE.resolve_skip_repositories(),
                 {"example-org/skip-this-repo", "org/example"},
             )
+
+    def test_skip_repository_owner_wildcard_excludes_every_repo_under_it(self):
+        excluded = set()
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {
+                    "id": "skip-a",
+                    "selected_repository": "Example-Org/one",
+                },
+                {
+                    "id": "skip-b",
+                    "selected_repository": "example-org/two",
+                },
+                {
+                    "id": "keep",
+                    "selected_repository": "other-org/one",
+                },
+            ],
+            skip_repositories={"EXAMPLE-ORG/*"},
+            excluded_repositories=excluded,
+        )
+        self.assertEqual(
+            excluded, {"example-org/one", "example-org/two"}
+        )
+        self.assertNotIn("example-org/one", groups)
+        self.assertNotIn("example-org/two", groups)
+        self.assertEqual(groups["other-org/one"][0]["id"], "keep")
+
+    def test_skip_repository_wildcard_only_matches_a_whole_owner(self):
+        self.assertTrue(
+            MODULE.is_repository_skipped("org/repo", {"org/*"})
+        )
+        self.assertFalse(
+            MODULE.is_repository_skipped("other/repo", {"org/*"})
+        )
+        self.assertFalse(
+            MODULE.is_repository_skipped("org/repo", {"org/re*"})
+        )
 
     def test_skip_repository_excludes_all_conversations_case_insensitively(self):
         excluded = set()
