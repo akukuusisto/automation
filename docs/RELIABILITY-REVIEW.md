@@ -54,6 +54,29 @@ Recommendation: keep the cache as best-effort state, document that a reset is
 safe, and add a durable store only if an incident shows that a reset caused a
 missed escalation.
 
+## Security posture
+
+Reviewed against the workflow and script on current `main`:
+
+- The workflow declares `permissions: contents: read`, and the keepalive job
+  runs only on `schedule` or `workflow_dispatch`; pull-request validation never
+  receives the API key.
+- Actions are pinned to commit SHAs. #176 pins Python 3.13 and installs the
+  runtime dependency explicitly in the keepalive job.
+- The API key travels in an `Authorization` header. #172 rejects plain HTTP for
+  remote base URLs and keeps HTTP only for loopback.
+- Repository names, titles, and full conversation UUIDs are redacted by
+  default. #175 pins the rule that `OPENHANDS_VERBOSE` is ignored inside
+  GitHub Actions.
+- The retry-state cache contains conversation IDs, but it is repository-scoped
+  and never written to logs or the report.
+
+Residual risks are supply chain and external trust, not the script's own
+output: a dependency range rather than hashes, the external timer's dispatch
+token, and any future workflow that grants write permissions to the cache or
+repository. Recommendation: keep the current posture; add hash-pinned
+dependencies only if the repository adopts a stricter supply-chain policy.
+
 ## What this report does not recommend
 
 - Do not add retries around the whole run; the existing per-request retry and
