@@ -360,7 +360,8 @@ ready. Therefore:
 ## Observability
 
 The step summary contains the per-repository outcome table, a single status
-line (`at-risk`, `needs-human`, `in-progress`, `ok`, or `empty`), and four
+line (`at-risk`, `needs-human`, `in-progress`, `ok`, or `empty`), the number of
+repositories and probe conversations excluded by the scope lists, and four
 explicit sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,

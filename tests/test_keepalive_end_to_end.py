@@ -260,6 +260,7 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         self.assertEqual(data["summary"]["excluded_repositories"], 3)
         self.assertEqual(data["summary"]["excluded_probes"], 0)
         self.assertIn("Status: `ok`", summary)
+        self.assertIn("Excluded by scope: 3 repositories, 0 probe conversations", summary)
 
     def test_once_run_behaves_as_documented(self):
         import tempfile

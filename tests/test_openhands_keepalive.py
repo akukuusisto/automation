@@ -718,7 +718,7 @@ class RepositorySelectionTests(unittest.TestCase):
                             ):
                                 with patch.object(MODULE, "write_step_summary") as summary:
                                     MODULE.main()
-        summary.assert_called_once_with([])
+        summary.assert_called_once_with([], 1, 0)
 
     def test_incomplete_discovery_with_only_excluded_repos_fails_on_risk(self):
         from types import SimpleNamespace
@@ -757,7 +757,9 @@ class RepositorySelectionTests(unittest.TestCase):
                                     with self.assertRaises(SystemExit) as raised:
                                         MODULE.main()
         self.assertEqual(raised.exception.code, 4)
-        summary.assert_called_once_with([("", "", "discovery-incomplete")])
+        summary.assert_called_once_with(
+            [("", "", "discovery-incomplete")], 1, 0
+        )
 
     def test_main_succeeds_when_only_probes_remain(self):
         from types import SimpleNamespace
@@ -792,7 +794,7 @@ class RepositorySelectionTests(unittest.TestCase):
                             ):
                                 with patch.object(MODULE, "write_step_summary") as summary:
                                     MODULE.main()
-        summary.assert_called_once_with([])
+        summary.assert_called_once_with([], 0, 1)
 
     def test_only_newest_conversation_is_canonical_per_repository(self):
         groups = MODULE.group_conversations_by_repository([
