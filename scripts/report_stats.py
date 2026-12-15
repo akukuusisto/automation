@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-"""Summarize keepalive JSON reports, including per-repository p50/p95."""
+"""Summarize keepalive reports: p50/p95, flags, slowest rows, budgets."""
 
 import argparse
 import json
 import math
 import sys
+
+SCHEMA_VERSION = 1
+
+
+def _check_schema(payload):
+    version = payload.get("schema_version")
+    if version is not None and version != SCHEMA_VERSION:
+        raise ValueError(f"unsupported report schema version: {version}")
 
 
 def percentile(values, percent):
@@ -56,6 +64,7 @@ def _summarize(results, status, budget, reports, discovery_complete, dry_run):
 def summarize(payload):
     if not isinstance(payload, dict):
         raise ValueError("report is not a JSON object")
+    _check_schema(payload)
     return _summarize(
         payload.get("results"),
         (payload.get("summary") or {}).get("status"),
@@ -73,6 +82,7 @@ def summarize_many(payloads):
     for payload in payloads:
         if not isinstance(payload, dict):
             raise ValueError("report is not a JSON object")
+        _check_schema(payload)
         rows = payload.get("results")
         if not isinstance(rows, list):
             raise ValueError("report has no results list")

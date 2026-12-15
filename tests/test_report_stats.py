@@ -106,6 +106,19 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["timed"], 2)
 
+    def test_unsupported_schema_version_fails(self):
+        payload = self.payload([1.0])
+        payload["schema_version"] = 2
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                code = report_stats.main([path])
+        self.assertEqual(code, 2)
+        self.assertIn("unsupported report schema version: 2", stderr.getvalue())
+
     def test_non_object_report_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
