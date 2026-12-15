@@ -362,10 +362,10 @@ ready. Therefore:
 
 ## Observability
 
-The step summary contains the per-repository outcome table, a single status
-line (`at-risk`, `needs-human`, `in-progress`, `ok`, or `empty`), the number of
-repositories and probe conversations excluded by the scope lists, and four
-explicit sections:
+The step summary contains the per-repository outcome table (with a duration
+column when the rows were timed), a single status line (`at-risk`,
+`needs-human`, `in-progress`, `ok`, or `empty`), the number of repositories and
+probe conversations excluded by the scope lists, and four explicit sections:
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
   `idle-unknown` (the API returned an execution status the script cannot

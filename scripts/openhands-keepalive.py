@@ -2441,14 +2441,20 @@ def emit_once_outputs(
     )
     if report_error:
         results.append(("", "", report_error))
-    if excluded_repositories or excluded_probes:
+    if durations:
+        write_step_summary(
+            results, excluded_repositories, excluded_probes, durations
+        )
+    elif excluded_repositories or excluded_probes:
         write_step_summary(results, excluded_repositories, excluded_probes)
     else:
         write_step_summary(results)
     return results
 
 
-def write_step_summary(results, excluded_repositories=0, excluded_probes=0):
+def write_step_summary(
+    results, excluded_repositories=0, excluded_probes=0, durations=None,
+):
     path = os.getenv("GITHUB_STEP_SUMMARY", "")
     if not path:
         return
@@ -2459,11 +2465,18 @@ def write_step_summary(results, excluded_repositories=0, excluded_probes=0):
             "| Repository | Conversation | Outcome |",
             "|---|---|---|",
         ]
+        if durations is not None:
+            lines[2] += " Duration |"
+            lines[3] += "---|"
         for repository, cid, outcome in results:
-            lines.append(
+            row = (
                 f"| `{label_repository(repository)}` | "
                 f"`{label_conversation(cid) if cid else '-'}` | `{outcome}` |"
             )
+            if durations is not None:
+                duration = durations.get(repository)
+                row += f" {duration:.1f}s |" if duration is not None else " - |"
+            lines.append(row)
         counts = {}
         for _, _, outcome in results:
             counts[outcome] = counts.get(outcome, 0) + 1
