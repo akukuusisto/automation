@@ -2352,7 +2352,7 @@ def run_status(results):
 def write_json_report(
     results, path, dry_run=False, discovery_complete=None,
     excluded_repositories=0, excluded_probes=0,
-    run_budget=0, repository_budget=0,
+    run_budget=0, repository_budget=0, durations=None,
 ):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
@@ -2396,6 +2396,7 @@ def write_json_report(
                 "final_outcome": final_outcome(outcome),
                 "at_risk": final_outcome(outcome) in AT_RISK_OUTCOMES,
                 "needs_human": final_outcome(outcome) in NEEDS_HUMAN_OUTCOMES,
+                "duration_seconds": (durations or {}).get(repository),
             }
             for repository, cid, outcome in results
         ],
@@ -2425,7 +2426,7 @@ def write_json_report(
 
 def emit_once_outputs(
     results, args, discovery_complete=None, excluded_repositories=0,
-    excluded_probes=0,
+    excluded_probes=0, durations=None,
 ):
     report_error = write_json_report(
         results,
@@ -2436,6 +2437,7 @@ def emit_once_outputs(
         excluded_probes=excluded_probes,
         run_budget=getattr(args, "run_budget", 0),
         repository_budget=getattr(args, "repository_budget", 0),
+        durations=durations,
     )
     if report_error:
         results.append(("", "", report_error))
@@ -2810,6 +2812,7 @@ def main():
             "mutta ajo merkitään riskitilaan"
         )
         results.append(("", "", "discovery-incomplete"))
+    durations = {}
     repository_order = fair_repository_order(
         groups, run_number=os.getenv("GITHUB_RUN_NUMBER")
     )
@@ -2820,6 +2823,7 @@ def main():
             f"(first: {label_repository(first_repo)})"
         )
     for repository in repository_order:
+        started = time.monotonic()
         # A per-repository deadline belongs to the previous iteration; clear it
         # before the global pre-check so one slow repository cannot skip the tail.
         clear_repository_deadline()
@@ -2829,6 +2833,7 @@ def main():
                 "loput repositoriot j\u00e4\u00e4v\u00e4t seuraavalle ajolle"
             )
             results.append((repository, "", "budget-exhausted"))
+            durations[repository] = round(time.monotonic() - started, 3)
             continue
 
         candidates = groups[repository]
@@ -2847,6 +2852,7 @@ def main():
             outcome = f"{outcome}->{fallback_outcome}"
 
         results.append((repository, cid, outcome))
+        durations[repository] = round(time.monotonic() - started, 3)
         if args.once and not dry_run:
             update_retry_streak(retry_streaks, cid, outcome)
         print()
@@ -2870,6 +2876,7 @@ def main():
         results = emit_once_outputs(
             results, args, discovery_complete,
             len(excluded_repositories), len(excluded_probe_ids),
+            durations=durations,
         )
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:
