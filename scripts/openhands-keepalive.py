@@ -2441,7 +2441,7 @@ def validate_args(args):
     if not args.base_url.strip():
         print("--base-url ei voi olla tyhjä", file=sys.stderr)
         sys.exit(2)
-    if not args.base_url.startswith(("http://", "https://")):
+    if not args.base_url.strip().lower().startswith(("http://", "https://")):
         print("--base-url pitää alkaa http:// tai https://", file=sys.stderr)
         sys.exit(2)
     try:
