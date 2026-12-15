@@ -2269,7 +2269,7 @@ def run_status(results):
     return "ok" if results else "empty"
 
 
-def write_json_report(results, path, dry_run=False):
+def write_json_report(results, path, dry_run=False, discovery_complete=None):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
         return None
@@ -2299,6 +2299,7 @@ def write_json_report(results, path, dry_run=False):
         "run_id": os.getenv("GITHUB_RUN_ID", ""),
         "run_attempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
         "dry_run": bool(dry_run),
+        "discovery_complete": discovery_complete,
         "results": [
             {
                 "repository": label_repository(repository),
@@ -2332,11 +2333,12 @@ def write_json_report(results, path, dry_run=False):
         return "report-error"
 
 
-def emit_once_outputs(results, args):
+def emit_once_outputs(results, args, discovery_complete=None):
     report_error = write_json_report(
         results,
         getattr(args, "report_json", ""),
         dry_run=getattr(args, "dry_run", False),
+        discovery_complete=discovery_complete,
     )
     if report_error:
         results.append(("", "", report_error))
@@ -2610,6 +2612,7 @@ def main():
         excluded_probe_ids=excluded_probe_ids,
     )
     latest = select_latest_per_repository(groups)
+    discovery_complete = fleet_complete if getattr(args, "discover", False) else None
 
     if not latest:
         if excluded_repositories or excluded_probe_ids:
@@ -2622,7 +2625,7 @@ def main():
                 results = []
                 if getattr(args, "discover", False) and not fleet_complete:
                     results.append(("", "", "discovery-incomplete"))
-                results = emit_once_outputs(results, args)
+                results = emit_once_outputs(results, args, discovery_complete)
                 if results and getattr(args, "fail_on_risk", False):
                     print(
                         "  discovery on puutteellinen eik\u00e4 yht\u00e4\u00e4n "
@@ -2633,7 +2636,7 @@ def main():
                     sys.exit(4)
             return
         if args.once:
-            results = emit_once_outputs([], args)
+            results = emit_once_outputs([], args, discovery_complete)
             if results and getattr(args, "fail_on_risk", False):
                 print(
                     "  yht\u00e4\u00e4n hallittavaa conversationia ei l\u00f6ytynyt -> "
@@ -2725,7 +2728,7 @@ def main():
             results.append(("", "", "state-error"))
 
     if args.once:
-        results = emit_once_outputs(results, args)
+        results = emit_once_outputs(results, args, discovery_complete)
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:
             print(
