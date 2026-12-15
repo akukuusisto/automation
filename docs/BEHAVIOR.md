@@ -369,8 +369,8 @@ probe conversations excluded by the scope lists, and four explicit sections:
 
 `scripts/report_stats.py keepalive-report.json` summarizes a downloaded report:
 timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, discovery
-completeness, dry-run state, the generated-at window, the five slowest rows,
-and the configured budgets.
+completeness, dry-run state, the generated-at window, the five slowest rows
+(adjustable with `--top N`), and the configured budgets.
 Pass several report paths to pool runs; status and flags become `mixed` when
 they differ. A report whose `schema_version` is not 1 is rejected with exit 2
 instead of being misread. Add `--json` for machine output. This is the measurement step the

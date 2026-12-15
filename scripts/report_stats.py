@@ -24,7 +24,14 @@ def percentile(values, percent):
 
 
 def _summarize(
-    results, status, budget, reports, discovery_complete, dry_run, generated_at
+    results,
+    status,
+    budget,
+    reports,
+    discovery_complete,
+    dry_run,
+    generated_at,
+    slowest_limit,
 ):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
@@ -42,7 +49,9 @@ def _summarize(
             "duration_seconds": duration,
             "outcome": row.get("outcome", ""),
         }
-        for duration, row in sorted(timed, key=lambda item: item[0], reverse=True)[:5]
+        for duration, row in sorted(timed, key=lambda item: item[0], reverse=True)[
+            :slowest_limit
+        ]
     ]
     return {
         "reports": reports,
@@ -64,7 +73,7 @@ def _summarize(
     }
 
 
-def summarize(payload):
+def summarize(payload, slowest_limit=5):
     if not isinstance(payload, dict):
         raise ValueError("report is not a JSON object")
     _check_schema(payload)
@@ -76,10 +85,11 @@ def summarize(payload):
         payload.get("discovery_complete"),
         payload.get("dry_run"),
         _generated_window([payload]),
+        slowest_limit,
     )
 
 
-def summarize_many(payloads):
+def summarize_many(payloads, slowest_limit=5):
     results = []
     statuses = set()
     budgets = set()
@@ -110,6 +120,7 @@ def summarize_many(payloads):
         flag("discovery_complete"),
         flag("dry_run"),
         _generated_window(payloads),
+        slowest_limit,
     )
 
 
@@ -122,6 +133,13 @@ def _generated_window(payloads):
     if not values:
         return {}
     return {"first": values[0], "last": values[-1]}
+
+
+def _positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
 
 
 def _format_flag(value):
@@ -140,6 +158,12 @@ def main(argv=None):
         "reports", nargs="+", help="keepalive-report.json paths to merge"
     )
     parser.add_argument("--json", action="store_true", help="print JSON")
+    parser.add_argument(
+        "--top",
+        type=_positive_int,
+        default=5,
+        help="number of slowest rows to show (default: 5)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -147,7 +171,7 @@ def main(argv=None):
         for path in args.reports:
             with open(path, encoding="utf-8") as fh:
                 payloads.append(json.load(fh))
-        summary = summarize_many(payloads)
+        summary = summarize_many(payloads, slowest_limit=args.top)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
