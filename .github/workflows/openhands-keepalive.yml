@@ -72,6 +72,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
       - name: Validate keepalive script
         run: python3 -m py_compile scripts/openhands-keepalive.py
       - name: Validate dead-man script
@@ -104,6 +109,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install runtime dependency
+        shell: bash
+        run: |
+          python3 -m pip install --quiet -r requirements.txt
       - name: Restore retry state
         id: restore_retry_state
         continue-on-error: true
