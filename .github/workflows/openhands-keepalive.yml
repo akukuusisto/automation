@@ -189,6 +189,14 @@ jobs:
       - name: Warn when retry state save failed
         if: always() && steps.save_retry_state.outcome == 'failure'
         run: echo "::warning::Retry state cache save failed; the next run may reset retry streaks."
+      - name: Summarize keepalive report
+        if: always()
+        continue-on-error: true
+        shell: bash
+        run: |
+          if [ -f keepalive-report.json ]; then
+            python3 scripts/report_stats.py keepalive-report.json >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload keepalive report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

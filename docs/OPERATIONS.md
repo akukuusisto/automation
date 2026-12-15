@@ -17,6 +17,11 @@ gh workflow run openhands-keepalive.yml -f dry-run=true -f discover=true
 gh run watch
 ```
 
+The run also appends `scripts/report_stats.py` output to the step summary:
+timed rows, p50/p95/max, budget exhaustion, needs-human rows, and the
+configured budgets. Use the downloaded artifact with the same script when you
+need machine-readable output.
+
 ## Validation fails
 
 Run the same commands locally:
