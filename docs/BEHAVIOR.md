@@ -402,8 +402,8 @@ forcibly ignored inside GitHub Actions.
 ## Configuration check
 
 `--check-config` validates the settings without an API key or an API call. It
-rejects a base URL that is not HTTP(S), has no host, has an invalid port, or
-embeds a username or password. It also rejects malformed
+rejects a base URL that is not HTTP(S), has no host, has an invalid port,
+embeds a username or password, or carries a query or fragment. It also rejects malformed
 `OPENHANDS_SKIP_REPOSITORIES` entries before any run. The printed summary
 includes the number of seed IDs, skip IDs, skip repositories, and skip title
 prefixes, so a missing secret is visible without printing any name or ID.
