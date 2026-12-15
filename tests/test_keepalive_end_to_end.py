@@ -208,6 +208,22 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         with open(summary, encoding="utf-8") as handle:
             return proc, handle.read()
 
+    def test_only_repositories_limits_the_managed_fleet(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            proc, summary = self._run_once(
+                tmp_dir,
+                extra_env={"OPENHANDS_ONLY_REPOSITORIES": "org/alpha"},
+            )
+
+        self.assertEqual(proc.returncode, 0)
+        self.assertIn("repositories: 1", proc.stdout)
+        self.assertIn("repo#1", summary)
+        self.assertNotIn("repo#2", summary)
+        self.assertIn("Summary: dry-nudge=1", summary)
+        self.assertIn("Status: `ok`", summary)
+
     def test_once_run_behaves_as_documented(self):
         import tempfile
 
