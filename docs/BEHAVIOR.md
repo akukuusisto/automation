@@ -119,7 +119,8 @@ making the reset visible.
 written for every `--once` run, including an empty fleet. It has
 `schema_version` 1, `generated_at`, `run_id`, `run_attempt`, `dry_run`,
 `discovery_complete` (`true`, `false`, or `null` when discovery was not
-attempted), and one entry per repository. Each entry has the repository label, the short conversation
+attempted), `budget` (`run_seconds` and `repository_seconds`, with 0 meaning
+unlimited), and one entry per repository. Each entry has the repository label, the short conversation
 label, the raw outcome, the final outcome, and the `at_risk` and `needs_human`
 flags. The summary contains a single `status` (`at-risk`, `needs-human`,
 `in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts,

@@ -2352,6 +2352,7 @@ def run_status(results):
 def write_json_report(
     results, path, dry_run=False, discovery_complete=None,
     excluded_repositories=0, excluded_probes=0,
+    run_budget=0, repository_budget=0,
 ):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
@@ -2383,6 +2384,10 @@ def write_json_report(
         "run_attempt": os.getenv("GITHUB_RUN_ATTEMPT", ""),
         "dry_run": bool(dry_run),
         "discovery_complete": discovery_complete,
+        "budget": {
+            "run_seconds": int(run_budget),
+            "repository_seconds": int(repository_budget),
+        },
         "results": [
             {
                 "repository": label_repository(repository),
@@ -2429,6 +2434,8 @@ def emit_once_outputs(
         discovery_complete=discovery_complete,
         excluded_repositories=excluded_repositories,
         excluded_probes=excluded_probes,
+        run_budget=getattr(args, "run_budget", 0),
+        repository_budget=getattr(args, "repository_budget", 0),
     )
     if report_error:
         results.append(("", "", report_error))

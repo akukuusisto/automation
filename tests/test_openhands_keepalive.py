@@ -3046,6 +3046,9 @@ class JsonReportTests(unittest.TestCase):
         rendered = json.dumps(data)
         self.assertEqual(data["schema_version"], 1)
         self.assertIsNone(data["discovery_complete"])
+        self.assertEqual(
+            data["budget"], {"run_seconds": 0, "repository_seconds": 0}
+        )
         self.assertEqual(data["run_id"], os.getenv("GITHUB_RUN_ID", ""))
         self.assertTrue(data["dry_run"])
         self.assertEqual(data["summary"]["total"], 3)
@@ -3058,6 +3061,20 @@ class JsonReportTests(unittest.TestCase):
         self.assertNotIn("secret-project", rendered)
         self.assertIn("repo#1", rendered)
         self.assertNotIn("12345678-aaaa", rendered)
+
+    def test_report_records_configured_budgets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            self.assertIsNone(
+                MODULE.write_json_report(
+                    [], path, run_budget=780, repository_budget=180
+                )
+            )
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        self.assertEqual(
+            data["budget"], {"run_seconds": 780, "repository_seconds": 180}
+        )
 
     def test_report_records_excluded_counts(self):
         with tempfile.TemporaryDirectory() as tmp:
