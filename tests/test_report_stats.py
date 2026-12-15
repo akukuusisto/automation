@@ -1,0 +1,95 @@
+import importlib.util
+import json
+import os
+import pathlib
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "report_stats.py"
+SPEC = importlib.util.spec_from_file_location("report_stats", SCRIPT)
+report_stats = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(report_stats)
+
+
+class ReportStatsTests(unittest.TestCase):
+    def payload(self, durations):
+        return {
+            "schema_version": 1,
+            "summary": {"status": "ok"},
+            "budget": {"run_seconds": 780, "repository_seconds": 180},
+            "results": [
+                {
+                    "repository": f"repo#{index}",
+                    "outcome": "nudged",
+                    "needs_human": False,
+                    "duration_seconds": duration,
+                }
+                for index, duration in enumerate(durations, start=1)
+            ],
+        }
+
+    def test_percentiles_use_nearest_rank(self):
+        self.assertIsNone(report_stats.percentile([], 50))
+        self.assertEqual(report_stats.percentile([40, 10, 30, 20], 50), 20)
+        self.assertEqual(report_stats.percentile([40, 10, 30, 20], 95), 40)
+
+    def test_summary_ignores_untimed_rows(self):
+        payload = self.payload([10.0, None, 30.0])
+        payload["results"].append(
+            {
+                "repository": "",
+                "outcome": "discovery-incomplete",
+                "duration_seconds": None,
+            }
+        )
+        summary = report_stats.summarize(payload)
+        self.assertEqual(summary["repositories"], 4)
+        self.assertEqual(summary["timed"], 2)
+        self.assertEqual(summary["p50_seconds"], 10.0)
+        self.assertEqual(summary["p95_seconds"], 30.0)
+        self.assertEqual(summary["max_seconds"], 30.0)
+        self.assertEqual(summary["budget"]["repository_seconds"], 180)
+        self.assertEqual(summary["needs_human"], 0)
+
+    def test_main_prints_human_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([12.5]), fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path])
+        self.assertEqual(code, 0)
+        self.assertIn("p95_seconds: 12.5s", output.getvalue())
+        self.assertIn("repository=180s", output.getvalue())
+
+    def test_main_prints_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([1.0, 2.0]), fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--json"])
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output.getvalue())["timed"], 2)
+
+    def test_invalid_report_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"summary": {}}, fh)
+            with redirect_stdout(StringIO()):
+                code = report_stats.main([path])
+        self.assertEqual(code, 2)
+
+    def test_missing_file_fails(self):
+        with redirect_stdout(StringIO()):
+            code = report_stats.main(["/nonexistent/report.json"])
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
