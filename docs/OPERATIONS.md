@@ -81,6 +81,13 @@ external scheduler first, then the keepalive workflow's own runs. The dead-man
 check cannot detect a scheduler that stopped sending events and never wrote a
 failed run; that alert must live in the scheduler.
 
+## Overlapping runs
+
+The `keepalive` job uses the concurrency group `openhands-keepalive` with
+`cancel-in-progress: false`. A scheduled, external, and manual run cannot
+mutate the same conversations at once. At most one run waits; a newer pending
+run replaces an older pending one, and a running run is never cancelled.
+
 ## Change rules
 
 - Do not put secrets in repository variables; use secrets.
