@@ -40,9 +40,10 @@ Check the effective settings without an API key or an API call:
 python3 scripts/openhands-keepalive.py --check-config
 ```
 
-The check rejects an invalid base URL and malformed repository-scope entries.
-Its summary also shows how many seed IDs and scope entries were loaded, so a
-missing or misnamed secret is visible without printing any name or ID.
+The check rejects an invalid base URL, including plain HTTP for a remote host,
+and malformed repository-scope entries. Its summary also shows how many seed
+IDs and scope entries were loaded, so a missing or misnamed secret is visible
+without printing any name or ID.
 
 A dry run needs an OpenHands API key and a conversation id (or discovery
 enabled). Do not put the key in a file or a shell history:
@@ -127,6 +128,8 @@ Secrets belong in repository settings, never in this repository:
 - `OPENHANDS_SKIP_IDS`
 - `OPENHANDS_SKIP_REPOSITORIES`
 - `OPENHANDS_ONLY_REPOSITORIES`
+- `OPENHANDS_REPOSITORY_BUDGET_SECONDS` (optional per-repository budget for
+  `--once`; unset or `0` disables it)
 - `OPENHANDS_SKIP_TITLE_PREFIXES` (optional; prefer a secret, a repository
   variable is a fallback)
 - `OPENHANDS_NUDGE`
