@@ -40,8 +40,8 @@ Check the effective settings without an API key or an API call:
 python3 scripts/openhands-keepalive.py --check-config
 ```
 
-The check rejects an invalid base URL and malformed skip-list entries. Its
-summary also shows how many seed IDs and skip entries were loaded, so a
+The check rejects an invalid base URL and malformed repository-scope entries.
+Its summary also shows how many seed IDs and scope entries were loaded, so a
 missing or misnamed secret is visible without printing any name or ID.
 
 A dry run needs an OpenHands API key and a conversation id (or discovery
@@ -56,8 +56,21 @@ python3 scripts/openhands-keepalive.py --once --dry-run
 Useful flags and environment variables are documented in
 [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#environment-variables). The most important
 ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
-`OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_FAIL_ON_RISK`, and
-`OPENHANDS_SKIP_REPOSITORIES` and `OPENHANDS_ONLY_REPOSITORIES`.
+`OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_FAIL_ON_RISK`, and the repository
+scoping variables below.
+
+### Repository scoping
+
+`OPENHANDS_ONLY_REPOSITORIES` is an allowlist and `OPENHANDS_SKIP_REPOSITORIES`
+is a denylist. Both accept comma-separated `owner/repo` entries and
+`owner/*` for a whole owner. Matching is case-insensitive.
+
+- Empty allowlist means every discovered repository is managed.
+- A denylist entry wins if a repository matches both lists.
+- Malformed entries abort the run before any API call.
+
+Prefer the allowlist when the set of managed repositories is small and stable.
+It keeps new repositories out until they are added explicitly.
 
 ## How the loop behaves
 

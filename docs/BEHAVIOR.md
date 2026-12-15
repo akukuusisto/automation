@@ -22,7 +22,8 @@ variable is a fallback).
    (case-insensitive, comma-separated; `owner/*` excludes every repository
    under that owner), including all its conversations. If
    `OPENHANDS_ONLY_REPOSITORIES` is set, only repositories matching it are
-   managed; an empty allowlist means all repositories.
+   managed; an empty allowlist means all repositories. If a repository matches
+   both lists, the denylist wins.
    Excluded repositories are not nudged, recovered, or replaced.
 3. Group by normalized, case-insensitive `selected_repository`. Casing variants
    are the same repository and must not produce two canonical conversations.
