@@ -1,0 +1,84 @@
+# Operations runbook
+
+This runbook covers the keepalive automation in this repository. It does not
+replace the design notes in [`BEHAVIOR.md`](BEHAVIOR.md) or the human review in
+[`RELIABILITY-REVIEW.md`](RELIABILITY-REVIEW.md).
+
+## Normal run
+
+The workflow runs on a schedule, on `workflow_dispatch`, and on pushes to
+`main`. Pull-request and push runs only execute validation and tests; they
+never call the OpenHands API.
+
+A manual dry run is the first check after any workflow or secret change:
+
+```bash
+gh workflow run openhands-keepalive.yml -f dry-run=true -f discover=true
+gh run watch
+```
+
+## Validation fails
+
+Run the same commands locally:
+
+```bash
+python3 -m py_compile scripts/openhands-keepalive.py
+bash -n scripts/check-deadman.sh
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
+
+Fix the code or test first. Do not merge with a red `validate` job.
+
+## Keepalive fails
+
+1. Confirm `OPENHANDS_API_KEY` exists in repository secrets.
+2. Confirm `OPENHANDS_BASE_URL` is `https://` unless it points at loopback.
+3. Re-run with `dry-run=true` and read the redacted step summary.
+4. Check whether the failure is `budget-exhausted`; if so, inspect how many
+   repositories ran before the budget ended.
+5. Only then consider a budget or schedule change.
+
+Do not enable `OPENHANDS_VERBOSE` in GitHub Actions. It is ignored there on
+purpose because the logs are public.
+
+## A conversation needs confirmation
+
+The report and step summary show `needs-human`. The job stays green unless
+`OPENHANDS_FAIL_ON_ATTENTION=true`. Answer the confirmation in the OpenHands
+UI; the next run resumes the same conversation.
+
+## Retry state is lost
+
+The workflow restores `keepalive-state-*` from `actions/cache`. A cache miss
+resets retry counters and is safe: the next run starts a new streak. There is
+no repository state to repair.
+
+## Rotate the API key
+
+1. Create the replacement key in OpenHands.
+2. Update the repository secret:
+
+   ```bash
+   gh secret set OPENHANDS_API_KEY
+   ```
+
+3. Run the dry-run command above.
+4. Revoke the old key after the dry run succeeds.
+
+If a key may have leaked, rotate first; do not wait for a code fix. See
+[`../SECURITY.md`](../SECURITY.md).
+
+## Dead-man alert
+
+`keepalive-deadman.yml` fails when the latest default-branch non-dry-run
+dispatch is unsuccessful or older than about 45 minutes. If it fires, check the
+external scheduler first, then the keepalive workflow's own runs. The dead-man
+check cannot detect a scheduler that stopped sending events and never wrote a
+failed run; that alert must live in the scheduler.
+
+## Change rules
+
+- Do not put secrets in repository variables; use secrets.
+- Do not raise the run budget without checking the workflow timeout margin.
+- Do not make the skip lists more permissive without a separate decision; the
+  current validation prevents silent non-matches.
