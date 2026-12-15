@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize a keepalive JSON report, including per-repository p50/p95."""
+"""Summarize keepalive JSON reports, including per-repository p50/p95."""
 
 import argparse
 import json
@@ -15,22 +15,19 @@ def percentile(values, percent):
     return ordered[rank - 1]
 
 
-def summarize(payload):
-    results = payload.get("results")
+def _summarize(results, status, budget, reports):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
+    rows = [row for row in results if isinstance(row, dict)]
     durations = [
         float(row["duration_seconds"])
-        for row in results
-        if isinstance(row, dict)
-        and isinstance(row.get("duration_seconds"), (int, float))
+        for row in rows
+        if isinstance(row.get("duration_seconds"), (int, float))
         and not isinstance(row.get("duration_seconds"), bool)
     ]
-    rows = [row for row in results if isinstance(row, dict)]
-    budget = payload.get("budget")
     return {
-        "schema_version": payload.get("schema_version"),
-        "status": (payload.get("summary") or {}).get("status"),
+        "reports": reports,
+        "status": status,
         "repositories": len(results),
         "timed": len(durations),
         "p50_seconds": percentile(durations, 50),
@@ -44,18 +41,49 @@ def summarize(payload):
     }
 
 
+def summarize(payload):
+    return _summarize(
+        payload.get("results"),
+        (payload.get("summary") or {}).get("status"),
+        payload.get("budget"),
+        1,
+    )
+
+
+def summarize_many(payloads):
+    results = []
+    statuses = set()
+    budgets = set()
+    for payload in payloads:
+        rows = payload.get("results")
+        if not isinstance(rows, list):
+            raise ValueError("report has no results list")
+        results.extend(rows)
+        statuses.add((payload.get("summary") or {}).get("status"))
+        budget = payload.get("budget")
+        if isinstance(budget, dict):
+            budgets.add(json.dumps(budget, sort_keys=True))
+    status = statuses.pop() if len(statuses) == 1 else "mixed"
+    budget = json.loads(next(iter(budgets))) if len(budgets) == 1 else {}
+    return _summarize(results, status, budget, len(payloads))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Summarize a keepalive JSON report.",
+        description="Summarize keepalive JSON reports.",
     )
-    parser.add_argument("report", help="path to keepalive-report.json")
+    parser.add_argument(
+        "reports", nargs="+", help="keepalive-report.json paths to merge"
+    )
     parser.add_argument("--json", action="store_true", help="print JSON")
     args = parser.parse_args(argv)
 
     try:
-        with open(args.report, encoding="utf-8") as fh:
-            payload = json.load(fh)
-        summary = summarize(payload)
+        payloads = []
+        for path in args.reports:
+            with open(path, encoding="utf-8") as fh:
+                payloads.append(json.load(fh))
+        summary = summarize_many(payloads)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
@@ -64,6 +92,7 @@ def main(argv=None):
         print(json.dumps(summary, sort_keys=True))
         return 0
 
+    print(f"reports: {summary['reports']}")
     print(f"status: {summary['status']}")
     print(f"repositories: {summary['repositories']}")
     print(f"timed: {summary['timed']}")

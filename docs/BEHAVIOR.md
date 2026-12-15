@@ -369,8 +369,10 @@ probe conversations excluded by the scope lists, and four explicit sections:
 
 `scripts/report_stats.py keepalive-report.json` summarizes a downloaded report:
 timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, and the
-configured budgets. Add `--json` for machine output. This is the measurement
-step the reliability review asks for before choosing a per-repository default.
+configured budgets. Pass several report paths to pool runs; the status becomes
+`mixed` when they differ. Add `--json` for machine output. This is the
+measurement step the reliability review asks for before choosing a
+per-repository default.
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,
   `idle-unknown` (the API returned an execution status the script cannot

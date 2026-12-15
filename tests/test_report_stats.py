@@ -65,6 +65,26 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("p95_seconds: 12.5s", output.getvalue())
         self.assertIn("repository=180s", output.getvalue())
 
+    def test_main_merges_multiple_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first = os.path.join(tmp, "first.json")
+            second = os.path.join(tmp, "second.json")
+            with open(first, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([10.0]), fh)
+            second_payload = self.payload([30.0])
+            second_payload["summary"]["status"] = "at-risk"
+            with open(second, "w", encoding="utf-8") as fh:
+                json.dump(second_payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first, second, "--json"])
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["reports"], 2)
+        self.assertEqual(data["timed"], 2)
+        self.assertEqual(data["p95_seconds"], 30.0)
+        self.assertEqual(data["status"], "mixed")
+
     def test_main_prints_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
