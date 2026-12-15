@@ -57,7 +57,7 @@ Useful flags and environment variables are documented in
 [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md#environment-variables). The most important
 ones are `OPENHANDS_NUDGE_MODE`, `OPENHANDS_IDLE_TIMEOUT`,
 `OPENHANDS_RUN_BUDGET_SECONDS`, `OPENHANDS_FAIL_ON_RISK`, and
-`OPENHANDS_SKIP_REPOSITORIES`.
+`OPENHANDS_SKIP_REPOSITORIES` and `OPENHANDS_ONLY_REPOSITORIES`.
 
 ## How the loop behaves
 
@@ -108,6 +108,7 @@ Secrets belong in repository settings, never in this repository:
 - `OPENHANDS_CONVERSATION_IDS`
 - `OPENHANDS_SKIP_IDS`
 - `OPENHANDS_SKIP_REPOSITORIES`
+- `OPENHANDS_ONLY_REPOSITORIES`
 - `OPENHANDS_SKIP_TITLE_PREFIXES` (optional; prefer a secret, a repository
   variable is a fallback)
 - `OPENHANDS_NUDGE`

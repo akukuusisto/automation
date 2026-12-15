@@ -555,21 +555,28 @@ def resolve_skip_repositories():
     }
 
 
-def is_repository_skipped(repository, skip_repositories):
+def repository_matches_entries(repository, entries):
     """Match an exact owner/repo entry or an owner-wide ``owner/*`` entry."""
-    if repository in skip_repositories:
+    if repository in entries:
         return True
     owner = repository.split("/", 1)[0]
-    return f"{owner}/*" in skip_repositories
+    return f"{owner}/*" in entries
 
 
-def invalid_skip_repository_entries(raw=None):
-    """Return skip-list entries that are not shaped like owner/repo.
+def is_repository_skipped(repository, skip_repositories):
+    return repository_matches_entries(repository, skip_repositories)
 
-    The values are returned only for tests and diagnostics; callers must not
-    print them because repository names are redacted from public logs.
-    """
-    raw = os.getenv("OPENHANDS_SKIP_REPOSITORIES", "") if raw is None else raw
+
+def resolve_only_repositories():
+    """Read the optional repository allowlist from the environment."""
+    return {
+        normalized
+        for raw in os.getenv("OPENHANDS_ONLY_REPOSITORIES", "").split(",")
+        if (normalized := normalize_repository_name(raw))
+    }
+
+
+def _invalid_repository_entries(raw):
     invalid = []
     for entry in (raw or "").split(","):
         value = entry.strip().rstrip("/")
@@ -586,6 +593,21 @@ def invalid_skip_repository_entries(raw=None):
         ):
             invalid.append(entry.strip())
     return invalid
+
+
+def invalid_skip_repository_entries(raw=None):
+    """Return skip-list entries that are not shaped like owner/repo.
+
+    The values are returned only for tests and diagnostics; callers must not
+    print them because repository names are redacted from public logs.
+    """
+    raw = os.getenv("OPENHANDS_SKIP_REPOSITORIES", "") if raw is None else raw
+    return _invalid_repository_entries(raw)
+
+
+def invalid_only_repository_entries(raw=None):
+    raw = os.getenv("OPENHANDS_ONLY_REPOSITORIES", "") if raw is None else raw
+    return _invalid_repository_entries(raw)
 
 
 def resolve_skip_title_prefixes():
@@ -1032,7 +1054,7 @@ def _repository_from_conversation(conversation):
 
 def group_conversations_by_repository(
     items, skip_ids=None, skip_repositories=None, excluded_repositories=None,
-    skip_title_prefixes=None, excluded_probe_ids=None,
+    skip_title_prefixes=None, excluded_probe_ids=None, only_repositories=None,
 ):
     groups = {}
     skip_ids = skip_ids or set()
@@ -1042,6 +1064,11 @@ def group_conversations_by_repository(
     skip_repositories = {
         normalized
         for repository in (skip_repositories or set())
+        if (normalized := normalize_repository_name(repository))
+    }
+    only_repositories = {
+        normalized
+        for repository in (only_repositories or set())
         if (normalized := normalize_repository_name(repository))
     }
     for item in items:
@@ -1058,6 +1085,11 @@ def group_conversations_by_repository(
             print("  probe/test conversation excluded by title prefix")
             continue
         if is_repository_skipped(normalized_repository, skip_repositories):
+            excluded_repositories.add(normalized_repository)
+            continue
+        if only_repositories and not repository_matches_entries(
+            normalized_repository, only_repositories
+        ):
             excluded_repositories.add(normalized_repository)
             continue
         if is_skipped_conversation_id(cid, skip_ids):
@@ -2210,6 +2242,7 @@ def collect_conversation_groups(
     excluded_repositories=None,
     skip_title_prefixes=None,
     excluded_probe_ids=None,
+    only_repositories=None,
 ):
     if args.discover:
         discovered = discover_conversations(
@@ -2263,6 +2296,7 @@ def collect_conversation_groups(
         excluded_repositories=excluded_repositories,
         skip_title_prefixes=skip_title_prefixes,
         excluded_probe_ids=excluded_probe_ids,
+        only_repositories=only_repositories,
     )
     return groups, fleet_complete
 
@@ -2483,7 +2517,14 @@ def validate_args(args):
     if invalid_skip_repository_entries():
         print(
             "OPENHANDS_SKIP_REPOSITORIES sisältää virheellisiä merkintöjä "
-            "(odotettu muoto owner/repo)",
+            "(odotettu muoto owner/repo tai owner/*)",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    if invalid_only_repository_entries():
+        print(
+            "OPENHANDS_ONLY_REPOSITORIES sisältää virheellisiä merkintöjä "
+            "(odotettu muoto owner/repo tai owner/*)",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -2548,6 +2589,7 @@ def print_effective_config(args):
     print(f"seed_ids: {len(resolve_conversation_ids(args))}")
     print(f"skip_ids: {len(resolve_skip_ids())}")
     print(f"skip_repositories: {len(resolve_skip_repositories())}")
+    print(f"only_repositories: {len(resolve_only_repositories())}")
     print(f"skip_title_prefixes: {len(resolve_skip_title_prefixes())}")
     print(f"interval: {args.interval}s")
     print(f"title_sync: {bool(args.title_sync)}")
@@ -2600,6 +2642,7 @@ def main():
     seed_ids = resolve_conversation_ids(args)
     skip_ids = resolve_skip_ids()
     skip_repositories = resolve_skip_repositories()
+    only_repositories = resolve_only_repositories()
     skip_title_prefixes = resolve_skip_title_prefixes()
     excluded_repositories = set()
     excluded_probe_ids = set()
@@ -2619,6 +2662,7 @@ def main():
         excluded_repositories=excluded_repositories,
         skip_title_prefixes=skip_title_prefixes,
         excluded_probe_ids=excluded_probe_ids,
+        only_repositories=only_repositories,
     )
     latest = select_latest_per_repository(groups)
     discovery_complete = fleet_complete if getattr(args, "discover", False) else None

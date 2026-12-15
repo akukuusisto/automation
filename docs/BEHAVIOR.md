@@ -20,7 +20,9 @@ variable is a fallback).
    the run. Exclude disposable probe conversations by title prefix, and every repository
    listed in the optional `OPENHANDS_SKIP_REPOSITORIES` secret
    (case-insensitive, comma-separated; `owner/*` excludes every repository
-   under that owner), including all its conversations.
+   under that owner), including all its conversations. If
+   `OPENHANDS_ONLY_REPOSITORIES` is set, only repositories matching it are
+   managed; an empty allowlist means all repositories.
    Excluded repositories are not nudged, recovered, or replaced.
 3. Group by normalized, case-insensitive `selected_repository`. Casing variants
    are the same repository and must not produce two canonical conversations.
@@ -406,9 +408,10 @@ forcibly ignored inside GitHub Actions.
 `--check-config` validates the settings without an API key or an API call. It
 rejects a base URL that is not HTTP(S), has no host, has an invalid port,
 embeds a username or password, or carries a query or fragment. It also rejects malformed
-`OPENHANDS_SKIP_REPOSITORIES` entries before any run. The printed summary
-includes the number of seed IDs, skip IDs, skip repositories, and skip title
-prefixes, so a missing secret is visible without printing any name or ID.
+`OPENHANDS_SKIP_REPOSITORIES` and `OPENHANDS_ONLY_REPOSITORIES` entries
+before any run. The printed summary includes the number of seed IDs, skip IDs,
+skip repositories, only-repositories, and skip title prefixes, so a missing
+secret is visible without printing any name or ID.
 
 ## Environment variables
 
@@ -418,6 +421,7 @@ prefixes, so a missing secret is visible without printing any name or ID.
 | `OPENHANDS_CONVERSATION_IDS` | — | seed IDs / bootstrap scope; duplicates are removed case-insensitively |
 | `OPENHANDS_SKIP_IDS` | — | conversations to ignore; matching is case-insensitive |
 | `OPENHANDS_SKIP_REPOSITORIES` | — | optional comma-separated `owner/repo` denylist; `owner/*` excludes a whole owner; matching is case-insensitive and a malformed entry aborts the run |
+| `OPENHANDS_ONLY_REPOSITORIES` | — | optional comma-separated `owner/repo` allowlist; `owner/*` allows a whole owner; empty means all repositories; a malformed entry aborts the run |
 | `OPENHANDS_SKIP_TITLE_PREFIXES` | built-in probe prefixes | additional comma-separated conversation-title prefixes to ignore; prefer a secret, a repository variable is a fallback |
 | `OPENHANDS_NUDGE` | built-in | override nudge text |
 | `OPENHANDS_STALLED_NUDGE` | built-in | override the shorter nudge used after two unanswered nudges in loop mode |
