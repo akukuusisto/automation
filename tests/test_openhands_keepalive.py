@@ -460,6 +460,20 @@ class RepositorySelectionTests(unittest.TestCase):
             excluded, {"org/other", "other/allowed"}
         )
 
+    def test_skip_repository_wins_over_allowlist(self):
+        excluded = set()
+        groups = MODULE.group_conversations_by_repository(
+            [
+                {"id": "one", "selected_repository": "org/one"},
+                {"id": "two", "selected_repository": "org/two"},
+            ],
+            only_repositories={"org/*"},
+            skip_repositories={"org/one"},
+            excluded_repositories=excluded,
+        )
+        self.assertEqual(set(groups), {"org/two"})
+        self.assertEqual(excluded, {"org/one"})
+
     def test_only_repositories_owner_wildcard_keeps_the_whole_owner(self):
         excluded = set()
         groups = MODULE.group_conversations_by_repository(
