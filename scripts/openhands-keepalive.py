@@ -568,7 +568,13 @@ def invalid_skip_repository_entries(raw=None):
         if not value:
             continue
         parts = value.split("/")
-        if len(parts) != 2 or not parts[0] or not parts[1]:
+        if (
+            len(parts) != 2
+            or not parts[0].strip()
+            or not parts[1].strip()
+            or parts[0] != parts[0].strip()
+            or parts[1] != parts[1].strip()
+        ):
             invalid.append(entry.strip())
     return invalid
 
