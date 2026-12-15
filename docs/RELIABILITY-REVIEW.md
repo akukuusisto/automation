@@ -23,6 +23,21 @@ contract and the report schema.
 | 5 | The public-log redaction contract is strong but depends on every new print staying inside the helpers. | `label_repository`, `label_conversation`, `label_title`, and `safe_error_label` are used consistently today. #175 now pins the `GITHUB_ACTIONS` verbose suppression, but there is still no automated scan of every print path. | Add a test that scans new output paths for raw IDs, or keep the current review discipline. | Whether to invest in an automated log-leak check. |
 | 6 | The external timer is a single point of failure by design. | The dead-man workflow fails when the latest dispatch is stale or unsuccessful; it cannot alert when the timer itself stops sending. | Configure the external timer to alert on its own failures, or add a second independent trigger. | Ops decision; no code change required. |
 
+## Measured budget sample
+
+Ten recent report artifacts (80 repository rows from one two-hour window)
+summarized with `scripts/report_stats.py`:
+
+- p50 2.6 s, p95 71.1 s, max 118.4 s
+- 0 budget-exhausted rows, 0 needs-human rows
+- all 80 rows had a duration
+
+A 90 s per-repository cap would have covered 95% of the observed rows and
+bounds eight repositories at 720 s, below the 780 s run budget. Recommendation:
+set `OPENHANDS_REPOSITORY_BUDGET_SECONDS=90` and revisit if budget-exhausted
+rows rise. Keeping `0` is defensible while no run has exhausted the budget, but
+the sample shows the tail is long enough to matter.
+
 ## Recommended order
 
 1. Decide the `needs-human` policy (finding 2). It is cheap to implement once
@@ -30,7 +45,8 @@ contract and the report schema.
 2. Decide how durable the retry state must be (finding 3). The current cache is
    best-effort by design and resets safely.
 3. Choose a default per-repository cap for finding 1. The mechanism exists and
-   p50/p95 are now measured; the remaining question is the value, not the code.
+   the measured sample points to 90 s; the remaining question is the value, not
+   the code.
 4. Treat findings 5-6 as documentation or follow-up work unless a concrete
    incident makes them urgent.
 
@@ -92,5 +108,6 @@ dependencies only if the repository adopts a stricter supply-chain policy.
 
 A human should choose the `needs-human` policy (finding 2) and whether the
 retry state needs a durable store (finding 3). Both are product and operations
-decisions, not mechanical fixes. Finding 1 now needs only a default value, and
-the report plus `scripts/report_stats.py` provide the p50/p95 evidence for it.
+decisions, not mechanical fixes. Finding 1 now needs only a default value; the
+measured sample (p95 71.1 s, max 118.4 s, no exhausted rows) supports 90 s, and
+`scripts/report_stats.py` keeps that evidence reproducible.
