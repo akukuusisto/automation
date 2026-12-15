@@ -31,6 +31,29 @@ dependency in the keepalive job.
 4. Treat findings 5-6 as documentation or follow-up work unless a concrete
    incident makes them urgent.
 
+## Decision options
+
+### Needs-human policy (finding 2)
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Keep `OPENHANDS_FAIL_ON_ATTENTION=false` | Run stays green; the report and summary still show `needs-human`. | A blocked agent can wait unnoticed. | Only if a human checks the report regularly. |
+| Set `OPENHANDS_FAIL_ON_ATTENTION=true` | The job exits 3 when any conversation waits for confirmation. | Red runs are noisy, but actionable. | Recommended when a human is expected to answer confirmations. |
+| Add an external notification | Post only `needs-human` rows to a chat or issue. | New secret and delivery code. | Best if the run must stay green for unrelated repositories. |
+
+### Retry-state durability (finding 3)
+
+| Option | Durability | Moving parts | Recommendation |
+|---|---|---|---|
+| `actions/cache` (current) | Best effort; eviction resets streaks. | None beyond the workflow. | Keep it. The state only controls retry escalation, not safety. |
+| Artifact download | Limited by retention; not atomic across runs. | Extra upload/download steps. | Not recommended as primary state. |
+| External KV or object store | Exact across runners and evictions. | New secret, network dependency, failure mode. | Only if retry escalation must be exact. |
+| State branch in the repository | Exact and visible. | Write token, commit noise, public IDs. | Not recommended; public-log redaction is weaker there. |
+
+Recommendation: keep the cache as best-effort state, document that a reset is
+safe, and add a durable store only if an incident shows that a reset caused a
+missed escalation.
+
 ## What this report does not recommend
 
 - Do not add retries around the whole run; the existing per-request retry and
