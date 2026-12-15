@@ -95,7 +95,8 @@ It keeps new repositories out until they are added explicitly.
   repository, so a dashboard can consume it without parsing the log.
 - `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally caps one repository's work
   in `--once` runs. A slow repository then stops early instead of consuming the
-  whole run budget; the next repository still gets a turn. Zero disables it.
+  whole run budget; the next repository still gets a turn. Zero disables it;
+  a non-zero value is rejected outside `--once`.
 - Every loop pass reviews **all open PRs in the repository**, not only the
   current agent's. A PR is merged only when its implementation and tests are
   sound, required checks are green, and there are no conflicts or unresolved
