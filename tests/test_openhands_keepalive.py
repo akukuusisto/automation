@@ -117,6 +117,12 @@ class ArgumentValidationTests(unittest.TestCase):
             ["owner/repo/extra", "owner"],
         )
 
+    def test_skip_repository_entries_with_inner_whitespace_are_rejected(self):
+        self.assertEqual(
+            MODULE.invalid_skip_repository_entries("owner /repo, owner/repo "),
+            ["owner /repo"],
+        )
+
     def test_zero_discover_limit_is_rejected(self):
         self._run_main_with_env(OPENHANDS_DISCOVER_LIMIT="0")
 
