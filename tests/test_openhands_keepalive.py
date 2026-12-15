@@ -54,6 +54,19 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_non_http_base_url_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="app.all-hands.dev")
 
+    def test_uppercase_http_scheme_is_accepted(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_API_KEY": "test-key",
+                "OPENHANDS_BASE_URL": "HTTPS://example.com",
+            },
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print"):
+                    MODULE.main()
+
     def test_base_url_without_host_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="https://")
 
