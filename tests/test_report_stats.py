@@ -21,6 +21,7 @@ class ReportStatsTests(unittest.TestCase):
             "budget": {"run_seconds": 780, "repository_seconds": 180},
             "discovery_complete": True,
             "dry_run": False,
+            "generated_at": "2026-01-01T00:00:00+00:00",
             "results": [
                 {
                     "repository": f"repo#{index}",
@@ -72,6 +73,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("discovery-complete: true", output.getvalue())
         self.assertIn("dry-run: false", output.getvalue())
         self.assertIn("slowest:", output.getvalue())
+        self.assertIn("generated: 2026-01-01T00:00:00+00:00", output.getvalue())
 
     def test_main_merges_multiple_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -82,6 +84,7 @@ class ReportStatsTests(unittest.TestCase):
             second_payload = self.payload([30.0])
             second_payload["summary"]["status"] = "at-risk"
             second_payload["discovery_complete"] = False
+            second_payload["generated_at"] = "2026-01-02T00:00:00+00:00"
             with open(second, "w", encoding="utf-8") as fh:
                 json.dump(second_payload, fh)
             output = StringIO()
@@ -94,6 +97,12 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(data["p95_seconds"], 30.0)
         self.assertEqual(data["status"], "mixed")
         self.assertEqual(data["discovery_complete"], "mixed")
+        self.assertEqual(
+            data["generated_at"]["first"], "2026-01-01T00:00:00+00:00"
+        )
+        self.assertEqual(
+            data["generated_at"]["last"], "2026-01-02T00:00:00+00:00"
+        )
 
     def test_main_prints_json(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -23,7 +23,9 @@ def percentile(values, percent):
     return ordered[rank - 1]
 
 
-def _summarize(results, status, budget, reports, discovery_complete, dry_run):
+def _summarize(
+    results, status, budget, reports, discovery_complete, dry_run, generated_at
+):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
     rows = [row for row in results if isinstance(row, dict)]
@@ -47,6 +49,7 @@ def _summarize(results, status, budget, reports, discovery_complete, dry_run):
         "status": status,
         "discovery_complete": discovery_complete,
         "dry_run": dry_run,
+        "generated_at": generated_at,
         "repositories": len(results),
         "timed": len(durations),
         "p50_seconds": percentile(durations, 50),
@@ -72,6 +75,7 @@ def summarize(payload):
         1,
         payload.get("discovery_complete"),
         payload.get("dry_run"),
+        _generated_window([payload]),
     )
 
 
@@ -105,7 +109,19 @@ def summarize_many(payloads):
         len(payloads),
         flag("discovery_complete"),
         flag("dry_run"),
+        _generated_window(payloads),
     )
+
+
+def _generated_window(payloads):
+    values = sorted(
+        str(payload["generated_at"])
+        for payload in payloads
+        if payload.get("generated_at")
+    )
+    if not values:
+        return {}
+    return {"first": values[0], "last": values[-1]}
 
 
 def _format_flag(value):
@@ -144,6 +160,12 @@ def main(argv=None):
     print(f"status: {summary['status']}")
     print(f"discovery-complete: {_format_flag(summary['discovery_complete'])}")
     print(f"dry-run: {_format_flag(summary['dry_run'])}")
+    window = summary["generated_at"]
+    if window:
+        if window["first"] == window["last"]:
+            print(f"generated: {window['first']}")
+        else:
+            print(f"generated: {window['first']} .. {window['last']}")
     print(f"repositories: {summary['repositories']}")
     print(f"timed: {summary['timed']}")
     for key in ("p50_seconds", "p95_seconds", "max_seconds"):
