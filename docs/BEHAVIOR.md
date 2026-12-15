@@ -122,8 +122,9 @@ written for every `--once` run, including an empty fleet. It has
 attempted), and one entry per repository. Each entry has the repository label, the short conversation
 label, the raw outcome, the final outcome, and the `at_risk` and `needs_human`
 flags. The summary contains a single `status` (`at-risk`, `needs-human`,
-`in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts, and
-outcome counts. The workflow
+`in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts,
+outcome counts, and the number of repositories and probe conversations excluded
+by the scope lists. The workflow
 writes `keepalive-report.json` and uploads it as a
 `keepalive-report-<run_id>` artifact with 14-day retention. A missing report
 fails the upload step, so the contract is enforced. A failed report write is
