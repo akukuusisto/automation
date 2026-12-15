@@ -2729,6 +2729,7 @@ class JsonReportTests(unittest.TestCase):
 
         rendered = json.dumps(data)
         self.assertEqual(data["schema_version"], 1)
+        self.assertIsNone(data["discovery_complete"])
         self.assertEqual(data["run_id"], os.getenv("GITHUB_RUN_ID", ""))
         self.assertTrue(data["dry_run"])
         self.assertEqual(data["summary"]["total"], 3)
@@ -2764,6 +2765,28 @@ class JsonReportTests(unittest.TestCase):
             ),
             "at-risk",
         )
+
+    def test_report_records_discovery_completeness(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            complete_path = os.path.join(tmp, "complete.json")
+            incomplete_path = os.path.join(tmp, "incomplete.json")
+            self.assertIsNone(
+                MODULE.write_json_report(
+                    [], complete_path, discovery_complete=True
+                )
+            )
+            self.assertIsNone(
+                MODULE.write_json_report(
+                    [], incomplete_path, discovery_complete=False
+                )
+            )
+            with open(complete_path, encoding="utf-8") as fh:
+                complete = json.load(fh)
+            with open(incomplete_path, encoding="utf-8") as fh:
+                incomplete = json.load(fh)
+
+        self.assertTrue(complete["discovery_complete"])
+        self.assertFalse(incomplete["discovery_complete"])
 
     def test_report_status_ok_and_in_progress(self):
         with tempfile.TemporaryDirectory() as tmp:

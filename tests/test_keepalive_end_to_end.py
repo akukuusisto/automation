@@ -273,6 +273,7 @@ class KeepaliveEndToEndTests(unittest.TestCase):
 
         self.assertEqual(proc.returncode, 2)
         self.assertEqual(data["schema_version"], 1)
+        self.assertTrue(data["discovery_complete"])
         self.assertEqual(data["summary"]["total"], 0)
         self.assertEqual(data["results"], [])
         self.assertIn("Summary:", summary)
