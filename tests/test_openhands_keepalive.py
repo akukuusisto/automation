@@ -40,6 +40,10 @@ class FakeRequests:
 
 
 class ArgumentValidationTests(unittest.TestCase):
+    def setUp(self):
+        MODULE.VERBOSE = False
+        self.addCleanup(setattr, MODULE, "VERBOSE", False)
+
     def _run_main_with_env(self, **overrides):
         env = {"OPENHANDS_API_KEY": "test-key"}
         env.update(overrides)
@@ -67,6 +71,36 @@ class ArgumentValidationTests(unittest.TestCase):
             with patch.object(sys, "argv", ["keepalive", "--check-config"]):
                 with patch("builtins.print"):
                     MODULE.main()
+
+    def test_verbose_is_ignored_inside_github_actions(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_API_KEY": "test-key",
+                "OPENHANDS_VERBOSE": "1",
+                "GITHUB_ACTIONS": "true",
+            },
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print"):
+                    MODULE.main()
+        self.assertFalse(MODULE.VERBOSE)
+
+    def test_verbose_is_kept_for_local_runs(self):
+        with patch.dict(
+            os.environ,
+            {
+                "OPENHANDS_API_KEY": "test-key",
+                "OPENHANDS_VERBOSE": "1",
+                "GITHUB_ACTIONS": "false",
+            },
+            clear=False,
+        ):
+            with patch.object(sys, "argv", ["keepalive", "--check-config"]):
+                with patch("builtins.print"):
+                    MODULE.main()
+        self.assertTrue(MODULE.VERBOSE)
 
     def test_plain_http_remote_base_url_is_rejected(self):
         self._run_main_with_env(OPENHANDS_BASE_URL="http://example.com")
