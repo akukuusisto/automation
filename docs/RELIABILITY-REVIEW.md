@@ -3,11 +3,11 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 387 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 388 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#223 added report budgets,
+dependency in the keepalive job, and #179-#224 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -25,7 +25,8 @@ truncated. #220 adds `--fail-on-attention` for callers that want to gate on
 the attention list, and #221 reads `OPENHANDS_FAIL_ON_ATTENTION` from a
 repository variable so the documented switch works. #222 covers the
 confirmation path end to end and updates the runbook. #223 covers the
-environment-variable and CLI parsing of the attention switch.
+environment-variable and CLI parsing of the attention switch. #224 asserts the
+exit code 3 that the switch produces.
 
 ## Findings
 
