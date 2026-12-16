@@ -3051,8 +3051,15 @@ class StepSummaryRedactionTests(unittest.TestCase):
 
 
 class JsonReportTests(unittest.TestCase):
+    def test_api_call_counter_increments(self):
+        MODULE.reset_api_calls()
+        with patch.object(MODULE.requests, "get", return_value=object()):
+            MODULE._api_get("https://example.invalid")
+        self.assertEqual(MODULE.API_CALLS, 1)
+
     def test_report_is_redacted_and_has_summary(self):
         MODULE._REPO_LABELS.clear()
+        MODULE.reset_api_calls()
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
             error = MODULE.write_json_report(
@@ -3070,6 +3077,7 @@ class JsonReportTests(unittest.TestCase):
 
         rendered = json.dumps(data)
         self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["api_calls"], 0)
         self.assertIsNone(data["discovery_complete"])
         self.assertEqual(
             data["budget"], {"run_seconds": 0, "repository_seconds": 0}
