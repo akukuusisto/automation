@@ -3,11 +3,11 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 377 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 379 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#217 added report budgets,
+dependency in the keepalive job, and #179-#218 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -19,7 +19,8 @@ the writer output against it, #210-#211 reject negative API-call counts, duratio
 identifiers, #213 counts budget exhaustion from the final outcome, and #214
 lists the rows that need attention in the text and JSON summary, including
 at-risk rows, #216 rejects non-boolean report flags, and #217 bounds the
-attention list.
+attention list, and #218 orders the generated-at window by instant instead of
+text.
 
 ## Findings
 
