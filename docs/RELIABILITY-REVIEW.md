@@ -3,16 +3,16 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 355 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 357 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#203 added report budgets,
+dependency in the keepalive job, and #179-#204 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
-API-call counters, and a top-API-calls report view, plus tests that pin the
-workflow contract and the report schema.
+API-call counters, a top-API-calls report view, and unattributed-call
+accounting, plus tests that pin the workflow contract and the report schema.
 
 ## Findings
 
@@ -67,8 +67,8 @@ First measured run after #199/#200 (8 repositories, run `49724893157`):
 repository used 4; the six running repositories used 1 each. Resume polling
 was 40% of the run's requests, so a 10 s poll would roughly halve the slow
 repository's calls without changing the decision for the other seven. The
-remaining 8 requests were discovery or post-loop work not attributed to a
-repository row.
+remaining 8 requests were discovery or post-loop work; the report now records
+that gap as `api_calls_unattributed`.
 
 A second measured run (run `49731095396`) used 66 requests. Three resumed
 repositories used 23, 16, and 12 requests; together they were 77% of the run.
