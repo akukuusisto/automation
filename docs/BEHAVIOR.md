@@ -126,7 +126,9 @@ the short conversation label, the raw outcome, the final outcome, the
 `at_risk` and `needs_human` flags, `duration_seconds` (`null` when the row was
 not timed, otherwise wall-clock seconds spent on that repository), and
 `api_calls` (`null` when the row was not measured, otherwise requests made
-while that repository was processed). The
+while that repository was processed). The top-level `api_calls` covers the
+whole run, including discovery and post-loop work, so the per-row counts can
+sum to less than the total. The
 summary contains a single `status` (`at-risk`, `needs-human`,
 `in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts,
 outcome counts, and the number of repositories and probe conversations excluded
