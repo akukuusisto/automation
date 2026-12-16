@@ -104,6 +104,31 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("run=-", output.getvalue())
         self.assertNotIn("Nones", output.getvalue())
 
+    def test_outcomes_are_counted(self):
+        payload = self.payload([1.0, 2.0, 3.0])
+        payload["results"][0]["outcome"] = "created"
+        payload["results"][1]["outcome"] = "budget-exhausted"
+        payload["results"][2]["outcome"] = "created"
+        summary = report_stats.summarize(payload)
+        self.assertEqual(
+            summary["outcomes"], {"created": 2, "budget-exhausted": 1}
+        )
+
+    def test_outcomes_are_printed(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["outcome"] = "created"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("outcomes:", text)
+        self.assertIn("  created: 1", text)
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
