@@ -96,6 +96,20 @@ class ReportStatsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report_stats.summarize(payload)
 
+    def test_negative_duration_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["duration_seconds"] = -1
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_negative_budget_is_rejected(self):
+        for field in ("run_seconds", "repository_seconds"):
+            payload = self.payload([1.0])
+            payload["budget"][field] = -1
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    report_stats.summarize(payload)
+
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
