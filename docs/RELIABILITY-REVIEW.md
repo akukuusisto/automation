@@ -30,6 +30,7 @@ identifiers, and #213 counts budget exhaustion from the final outcome.
 | 6 | The external timer is a single point of failure by design. | The dead-man workflow fails when the latest dispatch is stale or unsuccessful; it cannot alert when the timer itself stops sending. | Configure the external timer to alert on its own failures, or add a second independent trigger. | Ops decision; no code change required. |
 | 7 | The `Retry-After` ceiling is 30 s, so a longer rate-limit window can exhaust the retry attempts. | `parse_retry_after()` and `_get_retry_delay()` both cap at 30 s; `get_conversation()` tries three times. A `Retry-After: 120` response is retried at 30 s and 60 s, then fails. | Decide whether to honor up to 60-120 s, bounded by the remaining run budget, or keep the short cap and accept a failed pass. | Ops decision: a longer wait can recover a rate-limited pass but holds the job slot; a short wait fails fast. |
 | 8 | The 15-minute `schedule` and the external timer can both start a keepalive run. | The workflow has a 15-minute `schedule` and an external `workflow_dispatch`; concurrency queues rather than cancels. The run history contains a schedule run at 11:22 between dispatches at 11:15 and 11:30. | Decide whether the schedule is a fallback or a primary trigger. Keep it as a low-frequency fallback (for example every 6 hours) or disable it and let the external timer own the cadence. | Ops decision: duplicates add API load and queue latency; removing the fallback leaves a single trigger. |
+| 9 | The dead-man switch measures dispatch freshness, not keepalive freshness. | `scripts/check-deadman.sh` filters `--event workflow_dispatch`; a `schedule` run does not satisfy it. If the external timer stops while the schedule still runs, the dead-man fails even though agents are alive; if the schedule stops while dispatch runs, it stays green. | Decide whether the dead-man means "external timer alive" (current) or "keepalive alive" (any event). Document the chosen semantics. | Ops decision: current semantics catches timer failure but can false-alarm; any-event semantics hides timer failure. |
 
 ## Measured budget sample
 
@@ -98,7 +99,7 @@ dominant controllable load, and discovery is a stable single-digit remainder.
 3. Choose a default per-repository cap for finding 1. The mechanism exists and
    the measured sample points to 90 s; the remaining question is the value, not
    the code.
-4. Treat findings 6-8 as documentation or follow-up work unless a concrete
+4. Treat findings 6-9 as documentation or follow-up work unless a concrete
    incident makes them urgent.
 5. Watch the new API-call counter and decide whether a longer resume poll is
    worth the extra latency. Do not raise concurrency without that data.
@@ -161,6 +162,24 @@ and can drift into a queue backlog.
 Recommendation: make the external timer the primary cadence and reduce the
 GitHub schedule to a low-frequency fallback. Keep the dead-man switch as the
 detector, and do not add a second in-workflow freshness check.
+
+### Dead-man semantics (finding 9)
+
+The dead-man check is deliberately dispatch-specific. It answers "is the
+external timer still producing runs?", not "is any keepalive run recent?". That
+distinction matters because the workflow also has a 15-minute schedule: a
+working schedule does not satisfy the check, and a failed dispatch can fail the
+check while the schedule keeps the agents alive.
+
+| Option | Meaning | Failure mode | Recommendation |
+|---|---|---|---|
+| Keep `--event workflow_dispatch` | External timer freshness. | False alarm when the schedule works but the timer stops. | Keep; it detects the failure the external timer cannot report itself. |
+| Accept any event | Keepalive freshness. | A dead external timer is hidden by the schedule. | Only as a second, separate check. |
+| Add both checks | Separate alerts for timer and keepalive. | More workflow code and more alerts. | Best if the timer is business-critical. |
+
+Recommendation: keep the dispatch-specific check and state its meaning in the
+workflow comment. If false alarms appear, add a second any-event check rather
+than weakening this one.
 
 ## Security posture
 
