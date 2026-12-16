@@ -24,6 +24,20 @@ keepalive = load(
 
 
 class ReportStatsIntegrationTests(unittest.TestCase):
+    def test_fail_on_attention_reads_a_confirmation_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(pathlib.Path(tmp) / "report.json")
+            keepalive.write_json_report(
+                [("acme/repo", "conversation-id", "confirmation")],
+                path,
+            )
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--fail-on-attention"])
+        self.assertEqual(code, 1)
+        self.assertIn("needs-human: 1", output.getvalue())
+        self.assertIn("attention:", output.getvalue())
+
     def test_reads_a_report_written_by_the_keepalive_script(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = str(pathlib.Path(tmp) / "report.json")
