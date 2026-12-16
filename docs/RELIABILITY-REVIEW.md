@@ -7,7 +7,7 @@ Snapshot: `main` at the time of writing has no open issues, 359 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#206 added report budgets,
+dependency in the keepalive job, and #179-#207 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -76,6 +76,11 @@ repositories used 23, 16, and 12 requests; together they were 77% of the run.
 Its p95 and max were 112.3 s. With several resumes in one run, polling dominates
 even more clearly; a 10 s poll would cut those three repositories from 51
 requests to roughly 27.
+
+A third measured run used 45 requests, 7 of them unattributed. Two resumed
+repositories used 31 requests (69%). The pattern holds across the samples:
+resume polling is the dominant controllable load, and discovery is a stable
+single-digit remainder.
 
 ## Recommended order
 
