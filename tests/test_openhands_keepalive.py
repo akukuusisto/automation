@@ -39,6 +39,29 @@ class FakeRequests:
         return FakeResponse(self.payload)
 
 
+class FailOnAttentionParsingTests(unittest.TestCase):
+    def _parse(self, argv):
+        with patch.object(sys, "argv", argv):
+            return MODULE.parse_args()
+
+    def test_environment_variable_enables_fail_on_attention(self):
+        with patch.dict(
+            os.environ, {"OPENHANDS_FAIL_ON_ATTENTION": "true"}, clear=True
+        ):
+            args = self._parse(["keepalive", "--once"])
+        self.assertTrue(args.fail_on_attention)
+
+    def test_environment_variable_defaults_to_false(self):
+        with patch.dict(os.environ, {}, clear=True):
+            args = self._parse(["keepalive", "--once"])
+        self.assertFalse(args.fail_on_attention)
+
+    def test_cli_flag_enables_fail_on_attention(self):
+        with patch.dict(os.environ, {}, clear=True):
+            args = self._parse(["keepalive", "--once", "--fail-on-attention"])
+        self.assertTrue(args.fail_on_attention)
+
+
 class ArgumentValidationTests(unittest.TestCase):
     def setUp(self):
         MODULE.VERBOSE = False
