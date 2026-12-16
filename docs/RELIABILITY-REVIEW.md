@@ -70,6 +70,12 @@ repository's calls without changing the decision for the other seven. The
 remaining 8 requests were discovery or post-loop work not attributed to a
 repository row.
 
+A second measured run (run `49731095396`) used 66 requests. Three resumed
+repositories used 23, 16, and 12 requests; together they were 77% of the run.
+Its p95 and max were 112.3 s. With several resumes in one run, polling dominates
+even more clearly; a 10 s poll would cut those three repositories from 51
+requests to roughly 27.
+
 ## Recommended order
 
 1. Decide the `needs-human` policy (finding 2). It is cheap to implement once
