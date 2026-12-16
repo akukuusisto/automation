@@ -16,7 +16,7 @@ is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
 | `.github/workflows/openhands-keepalive.yml` | Validates every PR/push and runs the real keepalive on schedule or `workflow_dispatch` |
 | `.github/workflows/keepalive-deadman.yml` | Fails when the latest default-branch non-dry-run dispatch is unsuccessful or older than ~45 minutes |
 | `scripts/check-deadman.sh` | The dead-man check the workflow runs; covered by `tests/test_deadman_check.py` |
-| `scripts/report_stats.py` | Summarizes a downloaded `keepalive-report.json`: p50/p95, slowest rows, flags, budgets |
+| `scripts/report_stats.py` | Summarizes a downloaded `keepalive-report.json`: p50/p95, API calls, slowest rows, flags, budgets |
 | `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
 | `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |
 
@@ -145,10 +145,11 @@ python3 scripts/report_stats.py run-1.json run-2.json --json
 python3 scripts/report_stats.py keepalive-report.json --top 10
 ```
 
-The output includes fleet p50/p95/max, the five slowest rows (`--top N` to
-change the count), discovery and dry-run flags, budget exhaustion, needs-human counts, and the configured
-budgets. Several report paths are pooled; status and flags become `mixed` when
-the inputs disagree. The same summary is appended to the workflow step summary
+The output includes fleet p50/p95/max, API calls, the five slowest rows
+(`--top N` to change the count), discovery and dry-run flags, budget
+exhaustion, needs-human counts, and the configured budgets. Several report
+paths are pooled; status, flags, and budgets become `mixed` when the inputs
+disagree. The same summary is appended to the workflow step summary
 after each real run.
 
 ## Operations

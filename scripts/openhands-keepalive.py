@@ -37,6 +37,31 @@ except ImportError:
     print("requests puuttuu. Asenna:\n  python -m pip install requests", file=sys.stderr)
     sys.exit(1)
 
+API_CALLS = 0
+
+
+def reset_api_calls():
+    global API_CALLS
+    API_CALLS = 0
+
+
+def _api_get(url, **kwargs):
+    global API_CALLS
+    API_CALLS += 1
+    return requests.get(url, **kwargs)
+
+
+def _api_post(url, **kwargs):
+    global API_CALLS
+    API_CALLS += 1
+    return requests.post(url, **kwargs)
+
+
+def _api_patch(url, **kwargs):
+    global API_CALLS
+    API_CALLS += 1
+    return requests.patch(url, **kwargs)
+
 
 class ConversationNotFound(RuntimeError):
     """Raised only when OpenHands confirms that a conversation no longer exists."""
@@ -285,7 +310,7 @@ def sync_conversation_title(
         print("  otsikon päivitys: run budget ylitetty -> ei päivitetä")
         return False
     try:
-        response = requests.patch(
+        response = _api_patch(
             f"{base_url}/api/v1/app-conversations/{conversation_id}",
             headers=headers,
             timeout=30,
@@ -868,7 +893,7 @@ def get_conversation(base_url, headers, conversation_id):
     last_error = None
     for attempt in range(1, GET_RETRY_ATTEMPTS + 1):
         try:
-            response = requests.get(
+            response = _api_get(
                 f"{base_url}/api/v1/app-conversations",
                 headers=headers,
                 params={"ids": conversation_id},
@@ -962,7 +987,7 @@ def _fetch_discovery_page(base_url, headers, params, page):
     last_error = None
     for attempt in range(1, DISCOVERY_RETRY_ATTEMPTS + 1):
         try:
-            response = requests.get(
+            response = _api_get(
                 f"{base_url}/api/v1/app-conversations/search",
                 headers=headers,
                 params=params,
@@ -1318,7 +1343,7 @@ def fetch_recent_events(base_url, headers, conversation_id, limit=20):
     last_error = None
     for attempt in range(1, GET_RETRY_ATTEMPTS + 1):
         try:
-            r = requests.get(
+            r = _api_get(
                 f"{base_url}/api/v1/conversation/{conversation_id}/events/search",
                 headers=headers,
                 params={"limit": limit, "sort_order": "TIMESTAMP_DESC"},
@@ -1404,7 +1429,7 @@ def try_resume(base_url, headers, sandbox_id, dry_run):
         print("  resume: run budget ylitetty -> resumea ei lähetetä")
         return RESUME_TRANSIENT
     try:
-        r = requests.post(f"{base_url}/api/v1/sandboxes/{sandbox_id}/resume", headers=headers, timeout=30)
+        r = _api_post(f"{base_url}/api/v1/sandboxes/{sandbox_id}/resume", headers=headers, timeout=30)
         print(f"  resume -> HTTP {r.status_code}")
         if r.status_code < 300:
             return RESUME_OK
@@ -1506,7 +1531,7 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
     last_error = None
     for attempt in (1, 2):
         try:
-            r = requests.post(
+            r = _api_post(
                 f"{base_url}/api/v1/app-conversations/{conversation_id}/send-message",
                 headers=headers,
                 timeout=30,
@@ -1554,7 +1579,7 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
 
     try:
         rh = {"X-Session-API-Key": session_key, "Content-Type": "application/json"}
-        r = requests.post(
+        r = _api_post(
             f"{conv_url}/events",
             headers=rh,
             timeout=30,
@@ -1563,7 +1588,7 @@ def send_nudge(base_url, headers, conversation_id, text, dry_run, conversation=N
         if r.status_code < 300:
             print(f"  runtime events OK (HTTP {r.status_code})")
             try:
-                rr = requests.post(
+                rr = _api_post(
                     f"{conv_url}/run",
                     headers=rh,
                     timeout=15,
@@ -1622,7 +1647,7 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
     task = None
     for attempt in range(1, START_RETRY_ATTEMPTS + 1):
         try:
-            r = requests.post(
+            r = _api_post(
                 f"{base_url}/api/v1/app-conversations",
                 headers=headers,
                 timeout=45,
@@ -1724,7 +1749,7 @@ def start_conversation(base_url, headers, repository, text, dry_run, poll_attemp
             tasks = None
             for get_attempt in range(1, GET_RETRY_ATTEMPTS + 1):
                 try:
-                    r = requests.get(
+                    r = _api_get(
                         f"{base_url}/api/v1/app-conversations/start-tasks",
                         headers=headers,
                         params={"ids": task_id},
@@ -1840,7 +1865,7 @@ def has_recent_start_task(
         seconds=lookback_seconds
     )
     try:
-        response = requests.get(
+        response = _api_get(
             f"{base_url}/api/v1/app-conversations/start-tasks/search",
             headers=headers,
             params={
@@ -2388,6 +2413,7 @@ def write_json_report(
             "run_seconds": int(run_budget),
             "repository_seconds": int(repository_budget),
         },
+        "api_calls": int(API_CALLS),
         "results": [
             {
                 "repository": label_repository(repository),
@@ -2696,6 +2722,7 @@ def print_effective_config(args):
 
 def main():
     global VERBOSE
+    reset_api_calls()
     args = parse_args()
     # GitHub Actions logs are public; never allow verbose output there.
     VERBOSE = bool(args.verbose) and os.getenv("GITHUB_ACTIONS", "").lower() != "true"

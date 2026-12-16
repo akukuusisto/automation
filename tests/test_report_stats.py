@@ -33,6 +33,18 @@ class ReportStatsTests(unittest.TestCase):
             ],
         }
 
+    def test_api_calls_are_summed(self):
+        first = self.payload([1.0])
+        second = self.payload([2.0])
+        first["api_calls"] = 10
+        second["api_calls"] = 5
+        summary = report_stats.summarize_many([first, second])
+        self.assertEqual(summary["api_calls"], 15)
+
+    def test_missing_api_calls_is_unknown(self):
+        summary = report_stats.summarize(self.payload([1.0]))
+        self.assertIsNone(summary["api_calls"])
+
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
         second = self.payload([2.0])

@@ -35,6 +35,7 @@ def _summarize(
     discovery_complete,
     dry_run,
     generated_at,
+    api_calls,
     slowest_limit,
 ):
     if not isinstance(results, list):
@@ -65,6 +66,7 @@ def _summarize(
         "discovery_complete": discovery_complete,
         "dry_run": dry_run,
         "generated_at": generated_at,
+        "api_calls": api_calls,
         "repositories": len(results),
         "timed": len(durations),
         "p50_seconds": percentile(durations, 50),
@@ -91,6 +93,7 @@ def summarize(payload, slowest_limit=5):
         payload.get("discovery_complete"),
         payload.get("dry_run"),
         _generated_window([payload]),
+        payload.get("api_calls"),
         slowest_limit,
     )
 
@@ -112,6 +115,14 @@ def summarize_many(payloads, slowest_limit=5):
         if isinstance(budget, dict):
             budgets.add(json.dumps(budget, sort_keys=True))
     status = statuses.pop() if len(statuses) == 1 else "mixed"
+    api_values = [payload.get("api_calls") for payload in payloads]
+    if all(
+        isinstance(value, int) and not isinstance(value, bool)
+        for value in api_values
+    ):
+        api_calls = sum(api_values)
+    else:
+        api_calls = None
     if len(budgets) == 1:
         budget = json.loads(next(iter(budgets)))
     elif budgets:
@@ -131,6 +142,7 @@ def summarize_many(payloads, slowest_limit=5):
         flag("discovery_complete"),
         flag("dry_run"),
         _generated_window(payloads),
+        api_calls,
         slowest_limit,
     )
 
@@ -209,6 +221,8 @@ def main(argv=None):
             print(f"generated: {window['first']} .. {window['last']}")
     print(f"repositories: {summary['repositories']}")
     print(f"timed: {summary['timed']}")
+    api_calls = summary["api_calls"]
+    print(f"api-calls: {api_calls if api_calls is not None else 'unknown'}")
     for key in ("p50_seconds", "p95_seconds", "max_seconds"):
         value = summary[key]
         print(f"{key}: {'-' if value is None else f'{value:.1f}s'}")
