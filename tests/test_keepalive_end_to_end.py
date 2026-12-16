@@ -259,6 +259,12 @@ class KeepaliveEndToEndTests(unittest.TestCase):
         self.assertEqual(data["summary"]["total"], 1)
         self.assertEqual(data["summary"]["excluded_repositories"], 3)
         self.assertEqual(data["summary"]["excluded_probes"], 0)
+        self.assertIsInstance(data["api_calls_unattributed"], int)
+        self.assertEqual(
+            data["api_calls_unattributed"],
+            data["api_calls"]
+            - sum(row.get("api_calls") or 0 for row in data["results"]),
+        )
         self.assertIn("Status: `ok`", summary)
         self.assertIn("Excluded by scope: 3 repositories, 0 probe conversations", summary)
 
