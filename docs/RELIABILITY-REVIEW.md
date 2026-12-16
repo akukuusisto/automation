@@ -3,15 +3,15 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 347 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 348 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#197 added report budgets,
+dependency in the keepalive job, and #179-#198 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
-dry-run, a configurable slowest-row count, generated-at output, and strict
-schema and row validation, plus tests that pin the workflow contract and the
-report schema.
+dry-run, a configurable slowest-row count, generated-at output, strict schema
+and row validation, and mixed-budget reporting, plus tests that pin the
+workflow contract and the report schema.
 
 ## Findings
 
