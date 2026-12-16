@@ -98,7 +98,10 @@ def _final_outcome(row):
     final = row.get("final_outcome")
     if isinstance(final, str) and final:
         return final
-    parts = [part for part in str(row.get("outcome", "")).split("->") if part]
+    value = row.get("outcome", "")
+    if value is None:
+        return ""
+    parts = [part for part in str(value).split("->") if part]
     return parts[-1] if parts else ""
 
 

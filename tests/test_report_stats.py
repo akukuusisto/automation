@@ -114,6 +114,12 @@ class ReportStatsTests(unittest.TestCase):
             summary["outcomes"], {"created": 2, "budget-exhausted": 1}
         )
 
+    def test_missing_outcome_is_counted_as_unknown(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["outcome"] = None
+        summary = report_stats.summarize(payload)
+        self.assertEqual(summary["outcomes"], {"unknown": 1})
+
     def test_outcomes_are_printed(self):
         payload = self.payload([1.0])
         payload["results"][0]["outcome"] = "created"
