@@ -82,6 +82,20 @@ class ReportStatsTests(unittest.TestCase):
         summary = report_stats.summarize(self.payload([1.0]))
         self.assertIsNone(summary["api_calls"])
 
+    def test_negative_api_call_counts_are_rejected(self):
+        for field in ("api_calls", "api_calls_unattributed"):
+            payload = self.payload([1.0])
+            payload[field] = -1
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    report_stats.summarize(payload)
+
+    def test_negative_row_api_calls_are_rejected(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["api_calls"] = -1
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
         second = self.payload([2.0])

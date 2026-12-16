@@ -9,14 +9,28 @@ import sys
 SCHEMA_VERSION = 1
 
 
+def _check_count(value, label):
+    if isinstance(value, bool):
+        raise ValueError(f"invalid report {label}: {value!r}")
+    if isinstance(value, int) and value < 0:
+        raise ValueError(f"invalid report {label}: {value!r}")
+
+
 def _check_schema(payload):
     version = payload.get("schema_version")
-    if version is None:
-        return
-    if isinstance(version, bool) or not isinstance(version, int):
-        raise ValueError(f"invalid report schema version: {version!r}")
-    if version != SCHEMA_VERSION:
-        raise ValueError(f"unsupported report schema version: {version}")
+    if version is not None:
+        if isinstance(version, bool) or not isinstance(version, int):
+            raise ValueError(f"invalid report schema version: {version!r}")
+        if version != SCHEMA_VERSION:
+            raise ValueError(f"unsupported report schema version: {version}")
+
+    for field in ("api_calls", "api_calls_unattributed"):
+        _check_count(payload.get(field), field)
+    results = payload.get("results")
+    if isinstance(results, list):
+        for row in results:
+            if isinstance(row, dict):
+                _check_count(row.get("api_calls"), "row api_calls")
 
 
 def percentile(values, percent):
