@@ -407,7 +407,8 @@ reliability review asks for before choosing a per-repository default.
   risk and triggers recovery.
 
 Set `OPENHANDS_FAIL_ON_ATTENTION=true` to make the run fail when something needs a
-human. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
+human. In GitHub Actions, set the repository variable of the same name; the
+workflow defaults it to `false`. Set `OPENHANDS_FAIL_ON_RISK=true` to make the run fail when the final
 repository outcome is unresolved. A successfully recovered outcome such as
 `sandbox-missing->running` is shown under Recovered and does not fail the run.
 Recovered lists only chains that end in a healthy outcome (`nudged`, `done`,
