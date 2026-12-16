@@ -48,6 +48,13 @@ class WorkflowContractTests(unittest.TestCase):
                     f"{path.name} uses an unpinned action: {ref}",
                 )
 
+    def test_attention_failure_is_configurable_from_repository_variables(self):
+        self.assertIn(
+            "OPENHANDS_FAIL_ON_ATTENTION: "
+            "${{ vars.OPENHANDS_FAIL_ON_ATTENTION || 'false' }}",
+            self.text,
+        )
+
     def test_report_summary_step_cannot_fail_the_run(self):
         marker = "      - name: Summarize keepalive report\n"
         start = self.text.index(marker)

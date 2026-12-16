@@ -66,9 +66,10 @@ purpose because the logs are public.
 
 ## A conversation needs confirmation
 
-The report and step summary show `needs-human`. The job stays green unless
-`OPENHANDS_FAIL_ON_ATTENTION=true`. Answer the confirmation in the OpenHands
-UI; the next run resumes the same conversation.
+The report and step summary show `needs-human`. The job stays green unless the
+repository variable `OPENHANDS_FAIL_ON_ATTENTION` is `true`; set it under
+Settings -> Secrets and variables -> Actions -> Variables. Answer the
+confirmation in the OpenHands UI; the next run resumes the same conversation.
 
 ## Retry state is lost
 

@@ -154,9 +154,9 @@ jobs:
           # two-minute job margin lets the script write its summary before timeout.
           # Repository priority rotates each run if a slow sandbox still exhausts it.
           OPENHANDS_RUN_BUDGET_SECONDS: "780"
-          # Aseta "true", jos haluat että ajo epäonnistuu kun jokin conversation
-          # tarvitsee ihmisen (waiting_for_confirmation).
-          OPENHANDS_FAIL_ON_ATTENTION: "false"
+          # Aseta repository variable OPENHANDS_FAIL_ON_ATTENTION=true, jos
+          # haluat että ajo epäonnistuu kun jokin conversation tarvitsee ihmisen.
+          OPENHANDS_FAIL_ON_ATTENTION: ${{ vars.OPENHANDS_FAIL_ON_ATTENTION || 'false' }}
           # A green run means every repository ended in a healthy or recovered state.
           OPENHANDS_FAIL_ON_RISK: "true"
           # Consecutive transient retries are persisted between runs. After four
