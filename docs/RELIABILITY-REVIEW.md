@@ -29,6 +29,7 @@ identifiers, and #213 counts budget exhaustion from the final outcome.
 | 5 | The public-log redaction contract is strong but depends on every new print staying inside the helpers. | `label_repository`, `label_conversation`, `label_title`, and `safe_error_label` are used consistently today. #175 pins the `GITHUB_ACTIONS` verbose suppression. | **Addressed in #212**: `tests/test_redaction_contract.py` scans every `print` call for an unwrapped sensitive name and found one raw resume-wait slice, now fixed. | No further decision; keep the scan as the guard. |
 | 6 | The external timer is a single point of failure by design. | The dead-man workflow fails when the latest dispatch is stale or unsuccessful; it cannot alert when the timer itself stops sending. | Configure the external timer to alert on its own failures, or add a second independent trigger. | Ops decision; no code change required. |
 | 7 | The `Retry-After` ceiling is 30 s, so a longer rate-limit window can exhaust the retry attempts. | `parse_retry_after()` and `_get_retry_delay()` both cap at 30 s; `get_conversation()` tries three times. A `Retry-After: 120` response is retried at 30 s and 60 s, then fails. | Decide whether to honor up to 60-120 s, bounded by the remaining run budget, or keep the short cap and accept a failed pass. | Ops decision: a longer wait can recover a rate-limited pass but holds the job slot; a short wait fails fast. |
+| 8 | The 15-minute `schedule` and the external timer can both start a keepalive run. | The workflow has a 15-minute `schedule` and an external `workflow_dispatch`; concurrency queues rather than cancels. The run history contains a schedule run at 11:22 between dispatches at 11:15 and 11:30. | Decide whether the schedule is a fallback or a primary trigger. Keep it as a low-frequency fallback (for example every 6 hours) or disable it and let the external timer own the cadence. | Ops decision: duplicates add API load and queue latency; removing the fallback leaves a single trigger. |
 
 ## Measured budget sample
 
@@ -97,7 +98,7 @@ dominant controllable load, and discovery is a stable single-digit remainder.
 3. Choose a default per-repository cap for finding 1. The mechanism exists and
    the measured sample points to 90 s; the remaining question is the value, not
    the code.
-4. Treat findings 5-7 as documentation or follow-up work unless a concrete
+4. Treat findings 6-8 as documentation or follow-up work unless a concrete
    incident makes them urgent.
 5. Watch the new API-call counter and decide whether a longer resume poll is
    worth the extra latency. Do not raise concurrency without that data.
@@ -141,6 +142,25 @@ push the rest of the fleet past the run budget.
 Recommendation: keep the short cap until a report shows a 429 that the current
 retries did not clear. If that happens, raise the ceiling to 60 s first, add a
 test with a 60 s header, and revisit only with measured data.
+
+### Duplicate trigger risk (finding 8)
+
+The workflow is scheduled every 15 minutes and is also dispatched by an
+external timer. Both paths reach the same concurrency group, which queues
+rather than cancels, so a schedule tick that lands between two dispatches adds a
+full run. The history shows one such tick at 11:22 between dispatches at 11:15
+and 11:30. One extra run is not an incident, but the two paths are independent
+and can drift into a queue backlog.
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Keep the 15-minute schedule and the external timer | Maximum resilience; either path alone can keep the fleet moving. | Duplicate runs add API load and queue latency. | Only if the external timer is known to be unreliable. |
+| Reduce the schedule to every 6 hours | Low duplicate load; the schedule remains a fallback. | If the external timer dies, agents can be stale for hours; the 45-minute dead-man still alerts. | Recommended. |
+| Disable the schedule | One owner for the cadence. | The external timer becomes a single point of failure again. | Only with external timer alerting. |
+
+Recommendation: make the external timer the primary cadence and reduce the
+GitHub schedule to a low-frequency fallback. Keep the dead-man switch as the
+detector, and do not add a second in-workflow freshness check.
 
 ## Security posture
 
