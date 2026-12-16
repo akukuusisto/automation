@@ -2706,6 +2706,74 @@ class DiscoveryRobustnessTests(unittest.TestCase):
         rows = summary.call_args.args[0]
         self.assertIn(("", "", "discovery-incomplete"), rows)
 
+    def test_main_fails_when_attention_is_required(self):
+        from types import SimpleNamespace
+
+        args = SimpleNamespace(
+            once=True,
+            run_budget=0,
+            base_url="https://app.all-hands.dev",
+            idle_timeout=900,
+            min_nudge_interval=900,
+            max_stalled_nudges=4,
+            retry_alert_after=4,
+            state_file="",
+            dry_run=False,
+            discover=False,
+            discover_limit=50,
+            discover_max_pages=100,
+            fail_on_attention=True,
+            fail_on_risk=False,
+            nudge_mode="loop",
+            verbose=False,
+        )
+        conversation = {
+            "id": "conversation-1",
+            "selected_repository": "org/one",
+            "created_at": "2026-10-14T08:00:00Z",
+            "sandbox_status": "RUNNING",
+        }
+        with patch.dict("os.environ", {"OPENHANDS_API_KEY": "test-key"}):
+            with patch.object(MODULE, "parse_args", return_value=args):
+                with patch.object(MODULE, "resolve_conversation_ids", return_value=[]):
+                    with patch.object(MODULE, "resolve_skip_ids", return_value=set()):
+                        with patch.object(
+                            MODULE, "resolve_skip_repositories", return_value=set()
+                        ):
+                            with patch.object(
+                                MODULE, "resolve_skip_title_prefixes", return_value=()
+                            ):
+                                with patch.object(
+                                    MODULE,
+                                    "collect_conversation_groups",
+                                    return_value=({"org/one": [conversation]}, True),
+                                ):
+                                    with patch.object(
+                                        MODULE,
+                                        "check_conversation",
+                                        return_value="confirmation",
+                                    ):
+                                        with patch.object(
+                                            MODULE,
+                                            "load_state",
+                                            return_value=({}, {}),
+                                        ):
+                                            with patch.object(
+                                                MODULE,
+                                                "save_state",
+                                                return_value=None,
+                                            ):
+                                                with patch.object(
+                                                    MODULE, "write_step_summary"
+                                                ) as summary:
+                                                    with self.assertRaises(
+                                                        SystemExit
+                                                    ) as raised:
+                                                        MODULE.main()
+        self.assertEqual(raised.exception.code, 3)
+        rows = summary.call_args.args[0]
+        self.assertIn(("org/one", "conversation-1", "confirmation"), rows)
+
     def test_main_fails_when_state_cannot_be_saved(self):
         from types import SimpleNamespace
 
