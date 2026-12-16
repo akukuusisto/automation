@@ -27,10 +27,14 @@ Download the `keepalive-report-<run_id>` artifact and read it locally:
 ```bash
 python3 scripts/report_stats.py keepalive-report.json
 python3 scripts/report_stats.py keepalive-report.json --top 10 --json
+python3 scripts/report_stats.py keepalive-report.json --top-api 10
 python3 scripts/report_stats.py run-1.json run-2.json
 ```
 
-`--top N` changes the slowest-row count. A report whose explicit
+`--top N` changes the slowest-row count. `--top-api N` changes the
+API-heavy-row count; use it to find a repository whose resume polling dominates
+a run. The run total includes discovery and post-loop work, so per-repository
+counts can sum to less than the total. A report whose explicit
 `schema_version` is not 1 exits 2; a report that omits the field is still
 accepted. Pool several artifacts to compare runs; status and flags become
 `mixed` when the inputs disagree.
