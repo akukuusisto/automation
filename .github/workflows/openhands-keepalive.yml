@@ -159,9 +159,6 @@ jobs:
           OPENHANDS_FAIL_ON_ATTENTION: ${{ vars.OPENHANDS_FAIL_ON_ATTENTION || 'false' }}
           # A green run means every repository ended in a healthy or recovered state.
           OPENHANDS_FAIL_ON_RISK: "true"
-          # Aseta repository variable OPENHANDS_REPORT_ROWS=true, jos haluat
-          # step summaryyn jokaisen repositorion rivin.
-          OPENHANDS_REPORT_ROWS: ${{ vars.OPENHANDS_REPORT_ROWS || 'false' }}
           # Consecutive transient retries are persisted between runs. After four
           # in a row the retry becomes an at-risk outcome and the run fails.
           OPENHANDS_RETRY_ALERT_AFTER: "4"
@@ -198,10 +195,9 @@ jobs:
         shell: bash
         run: |
           if [ -f keepalive-report.json ]; then
-            ROWS_FLAG=""
-            if [ "${OPENHANDS_REPORT_ROWS:-false}" = "true" ]; then
-              ROWS_FLAG="--rows"
-            fi
+            # Aseta repository variable OPENHANDS_REPORT_ROWS=true, jos haluat
+            # step summaryyn jokaisen repositorion rivin.
+            ROWS_FLAG="${{ vars.OPENHANDS_REPORT_ROWS == 'true' && '--rows' || '' }}"
             python3 scripts/report_stats.py keepalive-report.json $ROWS_FLAG >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload keepalive report

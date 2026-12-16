@@ -58,9 +58,16 @@ class WorkflowContractTests(unittest.TestCase):
     def test_report_summary_step_cannot_fail_the_run(self):
         marker = "      - name: Summarize keepalive report\n"
         start = self.text.index(marker)
-        block = self.text[start:start + 400]
+        block = self.text[start:start + 700]
         self.assertIn("continue-on-error: true", block)
         self.assertIn("report_stats.py", block)
+
+    def test_report_summary_step_reads_the_row_variable(self):
+        marker = "      - name: Summarize keepalive report\n"
+        start = self.text.index(marker)
+        block = self.text[start:start + 700]
+        self.assertIn("vars.OPENHANDS_REPORT_ROWS", block)
+        self.assertIn("--rows", block)
 
 
 if __name__ == "__main__":
