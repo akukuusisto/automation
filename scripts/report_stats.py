@@ -111,6 +111,17 @@ def _summarize(
     top_api_calls = sorted(
         api_rows, key=lambda item: item["api_calls"], reverse=True
     )[:api_limit]
+    attention = [
+        {
+            "repository": row.get("repository", ""),
+            "outcome": _final_outcome(row),
+            "needs_human": row.get("needs_human") is True,
+            "budget_exhausted": _final_outcome(row) == "budget-exhausted",
+        }
+        for row in rows
+        if row.get("needs_human") is True
+        or _final_outcome(row) == "budget-exhausted"
+    ]
     return {
         "reports": reports,
         "status": status,
@@ -130,6 +141,7 @@ def _summarize(
         "needs_human": sum(1 for row in rows if row.get("needs_human") is True),
         "slowest": slowest,
         "top_api_calls": top_api_calls,
+        "attention": attention,
         "budget": budget if isinstance(budget, dict) else {},
     }
 
@@ -314,6 +326,18 @@ def main(argv=None):
             print(
                 f"  {row['repository'] or '-'} "
                 f"{row['duration_seconds']:.1f}s {row['outcome']}"
+            )
+    if summary["attention"]:
+        print("attention:")
+        for row in summary["attention"]:
+            flags = [
+                name
+                for name in ("needs-human", "budget-exhausted")
+                if row[name.replace("-", "_")]
+            ]
+            print(
+                f"  {row['repository'] or '-'} {row['outcome']} "
+                f"({', '.join(flags)})"
             )
     if summary["top_api_calls"]:
         print("top API calls:")
