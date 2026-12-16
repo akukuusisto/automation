@@ -30,13 +30,16 @@ python3 scripts/report_stats.py keepalive-report.json
 python3 scripts/report_stats.py keepalive-report.json --top 10 --json
 python3 scripts/report_stats.py keepalive-report.json --top-api 10
 python3 scripts/report_stats.py keepalive-report.json --fail-on-attention
+python3 scripts/report_stats.py keepalive-report.json --rows
 python3 scripts/report_stats.py run-1.json run-2.json
 ```
 
 `--top N` changes the slowest-row count. `--top-api N` changes the
 API-heavy-row count; use it to find a repository whose resume polling dominates
 a run. `--attention-limit N` changes the attention-row count, and
-`--fail-on-attention` exits 1 when any attention row exists. The run total includes discovery and post-loop work, so per-repository
+`--fail-on-attention` exits 1 when any attention row exists. `--rows` adds
+every repository row, sorted by duration, to the text or JSON output; the
+default keeps the summary compact. The run total includes discovery and post-loop work, so per-repository
 counts can sum to less than the total. A report whose explicit
 `schema_version` is not 1 exits 2; a report that omits the field is still
 accepted. Pool several artifacts to compare runs; status and flags become

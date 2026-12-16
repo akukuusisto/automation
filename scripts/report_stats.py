@@ -118,6 +118,7 @@ def _summarize(
     slowest_limit,
     api_limit,
     attention_limit,
+    include_rows=False,
 ):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
@@ -171,7 +172,39 @@ def _summarize(
         key=lambda item: (_attention_rank(item), item["repository"])
     )
     attention = attention_rows[:attention_limit]
-    return {
+    all_rows = []
+    if include_rows:
+        all_rows = [
+            {
+                "repository": row.get("repository", ""),
+                "outcome": row.get("outcome", ""),
+                "final_outcome": _final_outcome(row),
+                "duration_seconds": (
+                    float(row["duration_seconds"])
+                    if isinstance(row.get("duration_seconds"), (int, float))
+                    and not isinstance(row.get("duration_seconds"), bool)
+                    else None
+                ),
+                "api_calls": (
+                    row["api_calls"]
+                    if isinstance(row.get("api_calls"), int)
+                    and not isinstance(row.get("api_calls"), bool)
+                    else None
+                ),
+                "at_risk": row.get("at_risk") is True,
+                "needs_human": row.get("needs_human") is True,
+                "budget_exhausted": _final_outcome(row) == "budget-exhausted",
+            }
+            for row in rows
+        ]
+        all_rows.sort(
+            key=lambda item: (
+                item["duration_seconds"] is None,
+                -(item["duration_seconds"] or 0),
+                item["repository"],
+            )
+        )
+    summary = {
         "reports": reports,
         "status": status,
         "discovery_complete": discovery_complete,
@@ -195,9 +228,14 @@ def _summarize(
         "attention_total": len(attention_rows),
         "budget": budget if isinstance(budget, dict) else {},
     }
+    if include_rows:
+        summary["rows"] = all_rows
+    return summary
 
 
-def summarize(payload, slowest_limit=5, api_limit=5, attention_limit=20):
+def summarize(
+    payload, slowest_limit=5, api_limit=5, attention_limit=20, include_rows=False
+):
     if not isinstance(payload, dict):
         raise ValueError("report is not a JSON object")
     _check_schema(payload)
@@ -214,10 +252,13 @@ def summarize(payload, slowest_limit=5, api_limit=5, attention_limit=20):
         slowest_limit,
         api_limit,
         attention_limit,
+        include_rows,
     )
 
 
-def summarize_many(payloads, slowest_limit=5, api_limit=5, attention_limit=20):
+def summarize_many(
+    payloads, slowest_limit=5, api_limit=5, attention_limit=20, include_rows=False
+):
     results = []
     statuses = set()
     budgets = set()
@@ -276,6 +317,7 @@ def summarize_many(payloads, slowest_limit=5, api_limit=5, attention_limit=20):
         slowest_limit,
         api_limit,
         attention_limit,
+        include_rows,
     )
 
 
@@ -344,6 +386,11 @@ def main(argv=None):
         action="store_true",
         help="exit 1 when any row needs attention",
     )
+    parser.add_argument(
+        "--rows",
+        action="store_true",
+        help="include every repository row in the output",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -356,6 +403,7 @@ def main(argv=None):
             slowest_limit=args.top,
             api_limit=args.top_api,
             attention_limit=args.attention_limit,
+            include_rows=args.rows,
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -391,6 +439,19 @@ def main(argv=None):
     print(f"at-risk: {summary['at_risk']}")
     print(f"budget-exhausted: {summary['budget_exhausted']}")
     print(f"needs-human: {summary['needs_human']}")
+    if summary.get("rows"):
+        print("rows:")
+        for row in summary["rows"]:
+            duration = (
+                f"{row['duration_seconds']:.1f}s"
+                if row["duration_seconds"] is not None
+                else "-"
+            )
+            api = row["api_calls"] if row["api_calls"] is not None else "-"
+            print(
+                f"  {row['repository'] or '-'} {row['outcome']} "
+                f"{duration} api={api}"
+            )
     if summary["slowest"]:
         print("slowest:")
         for row in summary["slowest"]:

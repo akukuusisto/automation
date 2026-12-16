@@ -387,7 +387,7 @@ and the configured budgets. The step
 summary shows per-repository duration and API calls when available.
 Pass several report paths to pool runs; status, flags, and budgets become
 `mixed` when they differ. A report whose `schema_version` is not the integer 1, or whose `results`
-contains a non-object row, is rejected with exit 2 instead of being misread. Add `--json` for machine output. Add `--fail-on-attention` to exit 1 when any attention row exists, so a caller can alert on at-risk, needs-human, or budget-exhausted rows without parsing the text. This is the measurement step the
+contains a non-object row, is rejected with exit 2 instead of being misread. Add `--json` for machine output. Add `--fail-on-attention` to exit 1 when any attention row exists, so a caller can alert on at-risk, needs-human, or budget-exhausted rows without parsing the text. Add `--rows` to include every repository row, sorted by duration, in the text or JSON output. This is the measurement step the
 reliability review asks for before choosing a per-repository default.
 
 - **At risk** — `stalled`, `nudge-failed`, `replacement-failed`, `http-error`,

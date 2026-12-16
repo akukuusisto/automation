@@ -33,6 +33,33 @@ class ReportStatsTests(unittest.TestCase):
             ],
         }
 
+    def test_rows_are_absent_by_default(self):
+        summary = report_stats.summarize(self.payload([1.0]))
+        self.assertNotIn("rows", summary)
+
+    def test_rows_include_every_row_sorted_by_duration(self):
+        payload = self.payload([1.0, None, 3.0])
+        payload["results"][2]["api_calls"] = 4
+        summary = report_stats.summarize(payload, include_rows=True)
+        self.assertEqual(
+            [row["repository"] for row in summary["rows"]],
+            ["repo#3", "repo#1", "repo#2"],
+        )
+        self.assertEqual(summary["rows"][0]["api_calls"], 4)
+        self.assertIsNone(summary["rows"][2]["duration_seconds"])
+
+    def test_rows_are_available_from_the_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([1.0, 2.0]), fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--json", "--rows"])
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(len(data["rows"]), 2)
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
