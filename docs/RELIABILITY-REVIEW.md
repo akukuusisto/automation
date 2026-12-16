@@ -3,19 +3,20 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 368 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 371 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#211 added report budgets,
+dependency in the keepalive job, and #179-#212 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
 API-call counters, a top-API-calls report view, and unattributed-call
 accounting, plus tests that pin the workflow contract, action SHAs, and the
 report schema. #209 publishes `docs/keepalive-report.schema.json` and validates
-the writer output against it, and #210-#211 reject negative API-call counts, durations, and budgets in
-`report_stats.py`.
+the writer output against it, #210-#211 reject negative API-call counts, durations, and budgets in
+`report_stats.py`, and #212 adds an AST scan of every print path for raw
+identifiers.
 
 ## Findings
 
@@ -25,7 +26,7 @@ the writer output against it, and #210-#211 reject negative API-call counts, dur
 | 2 | A `needs-human` state is visible but does not alert. | `OPENHANDS_FAIL_ON_ATTENTION=false` in the workflow; `run_status()` reports `needs-human`, but the job stays green. | Decide whether a confirmation request should fail the run, open an issue, or notify an external channel. | Product/ops decision: a red run is noisy but actionable; a green run hides a blocked agent. |
 | 3 | Retry state depends on `actions/cache`. | The workflow restores `keepalive-state-` with `restore-keys` and saves with a run-specific key. Cache eviction or a failed restore resets retry streaks; the workflow warns but continues. | Keep the warning, or persist state in a dedicated branch/artifact if retry escalation must be exact across evictions. | Decide how much state durability is worth the extra moving part. |
 | 4 | Discovery completeness is reported, but the fleet report has no explicit `discovery_complete` field. | **Addressed in #159**: the report now carries `discovery_complete` alongside the `discovery-incomplete` row. | Keep the field and document it as part of the report contract. | No further decision needed unless a dashboard consumer requires a different shape. |
-| 5 | The public-log redaction contract is strong but depends on every new print staying inside the helpers. | `label_repository`, `label_conversation`, `label_title`, and `safe_error_label` are used consistently today. #175 now pins the `GITHUB_ACTIONS` verbose suppression, but there is still no automated scan of every print path. | Add a test that scans new output paths for raw IDs, or keep the current review discipline. | Whether to invest in an automated log-leak check. |
+| 5 | The public-log redaction contract is strong but depends on every new print staying inside the helpers. | `label_repository`, `label_conversation`, `label_title`, and `safe_error_label` are used consistently today. #175 pins the `GITHUB_ACTIONS` verbose suppression. | **Addressed in #212**: `tests/test_redaction_contract.py` scans every `print` call for an unwrapped sensitive name and found one raw resume-wait slice, now fixed. | No further decision; keep the scan as the guard. |
 | 6 | The external timer is a single point of failure by design. | The dead-man workflow fails when the latest dispatch is stale or unsuccessful; it cannot alert when the timer itself stops sending. | Configure the external timer to alert on its own failures, or add a second independent trigger. | Ops decision; no code change required. |
 | 7 | The `Retry-After` ceiling is 30 s, so a longer rate-limit window can exhaust the retry attempts. | `parse_retry_after()` and `_get_retry_delay()` both cap at 30 s; `get_conversation()` tries three times. A `Retry-After: 120` response is retried at 30 s and 60 s, then fails. | Decide whether to honor up to 60-120 s, bounded by the remaining run budget, or keep the short cap and accept a failed pass. | Ops decision: a longer wait can recover a rate-limited pass but holds the job slot; a short wait fails fast. |
 
