@@ -118,6 +118,38 @@ class ReportStatsTests(unittest.TestCase):
         summary = report_stats.summarize(payload)
         self.assertEqual(summary["budget_exhausted"], 2)
 
+    def test_attention_rows_include_needs_human_and_budget_exhausted(self):
+        payload = self.payload([1.0, 2.0, 3.0])
+        payload["results"][0]["needs_human"] = True
+        payload["results"][0]["outcome"] = "waiting_for_confirmation"
+        payload["results"][1]["outcome"] = "resumed->budget-exhausted"
+        payload["results"][1]["final_outcome"] = "budget-exhausted"
+        summary = report_stats.summarize(payload)
+        self.assertEqual(
+            [row["repository"] for row in summary["attention"]],
+            ["repo#1", "repo#2"],
+        )
+        self.assertTrue(summary["attention"][0]["needs_human"])
+        self.assertTrue(summary["attention"][1]["budget_exhausted"])
+
+    def test_attention_rows_are_printed(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["needs_human"] = True
+        payload["results"][0]["outcome"] = "waiting_for_confirmation"
+        output = StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            with redirect_stdout(output):
+                code = report_stats.main([path])
+        self.assertEqual(code, 0)
+        self.assertIn("attention:", output.getvalue())
+        self.assertIn(
+            "repo#1 waiting_for_confirmation (needs-human)",
+            output.getvalue(),
+        )
+
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
