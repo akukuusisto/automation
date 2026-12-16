@@ -3027,6 +3027,32 @@ class StepSummaryRedactionTests(unittest.TestCase):
         self.assertIn("Duration", summary)
         self.assertIn("12.3s", summary)
 
+    def test_summary_records_repository_api_calls(self):
+        import os
+        import tempfile
+
+        MODULE._REPO_LABELS.clear()
+        handle, path = tempfile.mkstemp(suffix=".md")
+        os.close(handle)
+        original = os.environ.get("GITHUB_STEP_SUMMARY")
+        os.environ["GITHUB_STEP_SUMMARY"] = path
+        try:
+            MODULE.write_step_summary(
+                [("org/one", "deadbeef", "nudged")],
+                durations={"org/one": 12.345},
+                api_calls={"org/one": 9},
+            )
+        finally:
+            if original is None:
+                os.environ.pop("GITHUB_STEP_SUMMARY", None)
+            else:
+                os.environ["GITHUB_STEP_SUMMARY"] = original
+        with open(path, encoding="utf-8") as fh:
+            summary = fh.read()
+        os.unlink(path)
+        self.assertIn("API calls", summary)
+        self.assertIn("9", summary)
+
     def test_stalled_conversation_shows_up_at_risk(self):
         import os
         import tempfile
@@ -3056,6 +3082,20 @@ class JsonReportTests(unittest.TestCase):
         with patch.object(MODULE.requests, "get", return_value=object()):
             MODULE._api_get("https://example.invalid")
         self.assertEqual(MODULE.API_CALLS, 1)
+
+    def test_report_includes_per_repository_api_calls(self):
+        MODULE._REPO_LABELS.clear()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            error = MODULE.write_json_report(
+                [("org/one", "deadbeef", "nudged")],
+                path,
+                api_calls={"org/one": 7},
+            )
+            self.assertIsNone(error)
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+        self.assertEqual(data["results"][0]["api_calls"], 7)
 
     def test_report_is_redacted_and_has_summary(self):
         MODULE._REPO_LABELS.clear()

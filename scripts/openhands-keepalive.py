@@ -2377,7 +2377,7 @@ def run_status(results):
 def write_json_report(
     results, path, dry_run=False, discovery_complete=None,
     excluded_repositories=0, excluded_probes=0,
-    run_budget=0, repository_budget=0, durations=None,
+    run_budget=0, repository_budget=0, durations=None, api_calls=None,
 ):
     """Write a redacted, machine-readable run report. Return an error label or None."""
     if not path:
@@ -2423,6 +2423,7 @@ def write_json_report(
                 "at_risk": final_outcome(outcome) in AT_RISK_OUTCOMES,
                 "needs_human": final_outcome(outcome) in NEEDS_HUMAN_OUTCOMES,
                 "duration_seconds": (durations or {}).get(repository),
+                "api_calls": (api_calls or {}).get(repository),
             }
             for repository, cid, outcome in results
         ],
@@ -2452,7 +2453,7 @@ def write_json_report(
 
 def emit_once_outputs(
     results, args, discovery_complete=None, excluded_repositories=0,
-    excluded_probes=0, durations=None,
+    excluded_probes=0, durations=None, api_calls=None,
 ):
     report_error = write_json_report(
         results,
@@ -2464,15 +2465,20 @@ def emit_once_outputs(
         run_budget=getattr(args, "run_budget", 0),
         repository_budget=getattr(args, "repository_budget", 0),
         durations=durations,
+        api_calls=api_calls,
     )
     if report_error:
         results.append(("", "", report_error))
+    summary_api = {"api_calls": api_calls} if api_calls else {}
     if durations:
         write_step_summary(
-            results, excluded_repositories, excluded_probes, durations
+            results, excluded_repositories, excluded_probes, durations,
+            **summary_api,
         )
     elif excluded_repositories or excluded_probes:
-        write_step_summary(results, excluded_repositories, excluded_probes)
+        write_step_summary(
+            results, excluded_repositories, excluded_probes, **summary_api
+        )
     else:
         write_step_summary(results)
     return results
@@ -2480,6 +2486,7 @@ def emit_once_outputs(
 
 def write_step_summary(
     results, excluded_repositories=0, excluded_probes=0, durations=None,
+    api_calls=None,
 ):
     path = os.getenv("GITHUB_STEP_SUMMARY", "")
     if not path:
@@ -2494,6 +2501,9 @@ def write_step_summary(
         if durations is not None:
             lines[2] += " Duration |"
             lines[3] += "---|"
+        if api_calls is not None:
+            lines[2] += " API calls |"
+            lines[3] += "---|"
         for repository, cid, outcome in results:
             row = (
                 f"| `{label_repository(repository)}` | "
@@ -2502,6 +2512,9 @@ def write_step_summary(
             if durations is not None:
                 duration = durations.get(repository)
                 row += f" {duration:.1f}s |" if duration is not None else " - |"
+            if api_calls is not None:
+                calls = api_calls.get(repository)
+                row += f" {calls} |" if calls is not None else " - |"
             lines.append(row)
         counts = {}
         for _, _, outcome in results:
@@ -2853,6 +2866,7 @@ def main():
         )
         results.append(("", "", "discovery-incomplete"))
     durations = {}
+    api_calls = {}
     repository_order = fair_repository_order(
         groups, run_number=os.getenv("GITHUB_RUN_NUMBER")
     )
@@ -2864,6 +2878,7 @@ def main():
         )
     for repository in repository_order:
         started = time.monotonic()
+        calls_started = API_CALLS
         # A per-repository deadline belongs to the previous iteration; clear it
         # before the global pre-check so one slow repository cannot skip the tail.
         clear_repository_deadline()
@@ -2874,6 +2889,7 @@ def main():
             )
             results.append((repository, "", "budget-exhausted"))
             durations[repository] = round(time.monotonic() - started, 3)
+            api_calls[repository] = API_CALLS - calls_started
             continue
 
         candidates = groups[repository]
@@ -2893,6 +2909,7 @@ def main():
 
         results.append((repository, cid, outcome))
         durations[repository] = round(time.monotonic() - started, 3)
+        api_calls[repository] = API_CALLS - calls_started
         if args.once and not dry_run:
             update_retry_streak(retry_streaks, cid, outcome)
         print()
@@ -2916,7 +2933,7 @@ def main():
         results = emit_once_outputs(
             results, args, discovery_complete,
             len(excluded_repositories), len(excluded_probe_ids),
-            durations=durations,
+            durations=durations, api_calls=api_calls,
         )
         print("--- Yhteenveto ---")
         for repository, cid, outcome in results:

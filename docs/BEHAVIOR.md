@@ -123,8 +123,10 @@ attempted), `budget` (`run_seconds` and `repository_seconds`, with 0 meaning
 unlimited), `api_calls` (HTTP requests attempted, including retries), and one
 entry per repository. Each entry has the repository label,
 the short conversation label, the raw outcome, the final outcome, the
-`at_risk` and `needs_human` flags, and `duration_seconds` (`null` when the row
-was not timed, otherwise wall-clock seconds spent on that repository). The
+`at_risk` and `needs_human` flags, `duration_seconds` (`null` when the row was
+not timed, otherwise wall-clock seconds spent on that repository), and
+`api_calls` (`null` when the row was not measured, otherwise requests made
+while that repository was processed). The
 summary contains a single `status` (`at-risk`, `needs-human`,
 `in-progress`, `ok`, or `empty`), totals, recovered and in-progress counts,
 outcome counts, and the number of repositories and probe conversations excluded
@@ -371,7 +373,8 @@ probe conversations excluded by the scope lists, and four explicit sections:
 `scripts/report_stats.py keepalive-report.json` summarizes a downloaded report:
 timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, discovery
 completeness, dry-run state, the generated-at window, API calls, the five
-slowest rows (adjustable with `--top N`), and the configured budgets.
+slowest rows (adjustable with `--top N`), and the configured budgets. The step
+summary shows per-repository duration and API calls when available.
 Pass several report paths to pool runs; status, flags, and budgets become
 `mixed` when they differ. A report whose `schema_version` is not the integer 1, or whose `results`
 contains a non-object row, is rejected with exit 2 instead of being misread. Add `--json` for machine output. This is the measurement step the

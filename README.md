@@ -150,7 +150,8 @@ The output includes fleet p50/p95/max, API calls, the five slowest rows
 exhaustion, needs-human counts, and the configured budgets. Several report
 paths are pooled; status, flags, and budgets become `mixed` when the inputs
 disagree. The same summary is appended to the workflow step summary
-after each real run.
+after each real run; the step summary table also shows per-repository duration
+and API calls.
 
 ## Operations
 
