@@ -84,6 +84,7 @@ def _summarize(
     api_calls_unattributed,
     slowest_limit,
     api_limit,
+    attention_limit,
 ):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
@@ -120,7 +121,7 @@ def _summarize(
     top_api_calls = sorted(
         api_rows, key=lambda item: item["api_calls"], reverse=True
     )[:api_limit]
-    attention = [
+    attention_rows = [
         {
             "repository": row.get("repository", ""),
             "outcome": _final_outcome(row),
@@ -133,6 +134,7 @@ def _summarize(
         or row.get("needs_human") is True
         or _final_outcome(row) == "budget-exhausted"
     ]
+    attention = attention_rows[:attention_limit]
     return {
         "reports": reports,
         "status": status,
@@ -154,11 +156,12 @@ def _summarize(
         "slowest": slowest,
         "top_api_calls": top_api_calls,
         "attention": attention,
+        "attention_total": len(attention_rows),
         "budget": budget if isinstance(budget, dict) else {},
     }
 
 
-def summarize(payload, slowest_limit=5, api_limit=5):
+def summarize(payload, slowest_limit=5, api_limit=5, attention_limit=20):
     if not isinstance(payload, dict):
         raise ValueError("report is not a JSON object")
     _check_schema(payload)
@@ -174,10 +177,11 @@ def summarize(payload, slowest_limit=5, api_limit=5):
         payload.get("api_calls_unattributed"),
         slowest_limit,
         api_limit,
+        attention_limit,
     )
 
 
-def summarize_many(payloads, slowest_limit=5, api_limit=5):
+def summarize_many(payloads, slowest_limit=5, api_limit=5, attention_limit=20):
     results = []
     statuses = set()
     budgets = set()
@@ -235,6 +239,7 @@ def summarize_many(payloads, slowest_limit=5, api_limit=5):
         api_calls_unattributed,
         slowest_limit,
         api_limit,
+        attention_limit,
     )
 
 
@@ -290,6 +295,12 @@ def main(argv=None):
         default=5,
         help="number of API-heavy rows to show (default: 5)",
     )
+    parser.add_argument(
+        "--attention-limit",
+        type=_positive_int,
+        default=20,
+        help="number of attention rows to show (default: 20)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -298,7 +309,10 @@ def main(argv=None):
             with open(path, encoding="utf-8") as fh:
                 payloads.append(json.load(fh))
         summary = summarize_many(
-            payloads, slowest_limit=args.top, api_limit=args.top_api
+            payloads,
+            slowest_limit=args.top,
+            api_limit=args.top_api,
+            attention_limit=args.attention_limit,
         )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
@@ -341,7 +355,9 @@ def main(argv=None):
                 f"{row['duration_seconds']:.1f}s {row['outcome']}"
             )
     if summary["attention"]:
-        print("attention:")
+        shown = len(summary["attention"])
+        total = summary["attention_total"]
+        print("attention:" if shown == total else f"attention ({shown} of {total}):")
         for row in summary["attention"]:
             flags = [
                 name
