@@ -36,6 +36,7 @@ def _summarize(
     dry_run,
     generated_at,
     api_calls,
+    api_calls_unattributed,
     slowest_limit,
     api_limit,
 ):
@@ -81,6 +82,7 @@ def _summarize(
         "dry_run": dry_run,
         "generated_at": generated_at,
         "api_calls": api_calls,
+        "api_calls_unattributed": api_calls_unattributed,
         "repositories": len(results),
         "timed": len(durations),
         "p50_seconds": percentile(durations, 50),
@@ -109,6 +111,7 @@ def summarize(payload, slowest_limit=5, api_limit=5):
         payload.get("dry_run"),
         _generated_window([payload]),
         payload.get("api_calls"),
+        payload.get("api_calls_unattributed"),
         slowest_limit,
         api_limit,
     )
@@ -139,6 +142,16 @@ def summarize_many(payloads, slowest_limit=5, api_limit=5):
         api_calls = sum(api_values)
     else:
         api_calls = None
+    unattributed_values = [
+        payload.get("api_calls_unattributed") for payload in payloads
+    ]
+    if all(
+        isinstance(value, int) and not isinstance(value, bool)
+        for value in unattributed_values
+    ):
+        api_calls_unattributed = sum(unattributed_values)
+    else:
+        api_calls_unattributed = None
     if len(budgets) == 1:
         budget = json.loads(next(iter(budgets)))
     elif budgets:
@@ -159,6 +172,7 @@ def summarize_many(payloads, slowest_limit=5, api_limit=5):
         flag("dry_run"),
         _generated_window(payloads),
         api_calls,
+        api_calls_unattributed,
         slowest_limit,
         api_limit,
     )
@@ -248,6 +262,11 @@ def main(argv=None):
     print(f"timed: {summary['timed']}")
     api_calls = summary["api_calls"]
     print(f"api-calls: {api_calls if api_calls is not None else 'unknown'}")
+    unattributed = summary["api_calls_unattributed"]
+    print(
+        "api-calls-unattributed: "
+        f"{unattributed if unattributed is not None else 'unknown'}"
+    )
     for key in ("p50_seconds", "p95_seconds", "max_seconds"):
         value = summary[key]
         print(f"{key}: {'-' if value is None else f'{value:.1f}s'}")

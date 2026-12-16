@@ -145,10 +145,10 @@ python3 scripts/report_stats.py run-1.json run-2.json --json
 python3 scripts/report_stats.py keepalive-report.json --top 10
 ```
 
-The output includes fleet p50/p95/max, API calls, the five slowest rows
-(`--top N`), the five most API-heavy rows (`--top-api N`), discovery and
-dry-run flags, budget exhaustion, needs-human counts, and the configured
-budgets. Several report
+The output includes fleet p50/p95/max, API calls, unattributed API calls, the
+five slowest rows (`--top N`), the five most API-heavy rows (`--top-api N`),
+discovery and dry-run flags, budget exhaustion, needs-human counts, and the
+configured budgets. Several report
 paths are pooled; status, flags, and budgets become `mixed` when the inputs
 disagree. The same summary is appended to the workflow step summary
 after each real run; the step summary table also shows per-repository duration

@@ -66,6 +66,18 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(len(data["top_api_calls"]), 1)
         self.assertEqual(data["top_api_calls"][0]["api_calls"], 9)
 
+    def test_unattributed_api_calls_are_summed(self):
+        first = self.payload([1.0])
+        second = self.payload([2.0])
+        first["api_calls_unattributed"] = 2
+        second["api_calls_unattributed"] = 3
+        summary = report_stats.summarize_many([first, second])
+        self.assertEqual(summary["api_calls_unattributed"], 5)
+
+    def test_missing_unattributed_api_calls_is_unknown(self):
+        summary = report_stats.summarize(self.payload([1.0]))
+        self.assertIsNone(summary["api_calls_unattributed"])
+
     def test_missing_api_calls_is_unknown(self):
         summary = report_stats.summarize(self.payload([1.0]))
         self.assertIsNone(summary["api_calls"])
@@ -120,6 +132,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("discovery-complete: true", output.getvalue())
         self.assertIn("dry-run: false", output.getvalue())
         self.assertIn("slowest:", output.getvalue())
+        self.assertIn("api-calls-unattributed: unknown", output.getvalue())
         self.assertIn("generated: 2026-01-01T00:00:00+00:00", output.getvalue())
 
     def test_main_merges_multiple_reports(self):
