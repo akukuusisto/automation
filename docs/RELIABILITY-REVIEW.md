@@ -36,11 +36,12 @@ summarized with `scripts/report_stats.py`:
 - 0 budget-exhausted rows, 0 needs-human rows
 - all 80 rows had a duration
 
-A 90 s per-repository cap would have covered 95% of the observed rows and
-bounds eight repositories at 720 s, below the 780 s run budget. Recommendation:
-set `OPENHANDS_REPOSITORY_BUDGET_SECONDS=90` and revisit if budget-exhausted
-rows rise. Keeping `0` is defensible while no run has exhausted the budget, but
-the sample shows the tail is long enough to matter.
+A 90 s per-repository cap would have covered 95% of the older observed rows and
+bounds eight repositories at 720 s, below the 780 s run budget. A later run
+reached 93.5 s, so 90 s would have clipped one row; 90-100 s is the practical
+range. Recommendation: choose a value in that range, then revisit if
+budget-exhausted rows rise. Keeping `0` is defensible while no run has exhausted
+the budget, but the samples show the tail is long enough to matter.
 
 ## API load profile
 
@@ -79,9 +80,10 @@ even more clearly; a 10 s poll would cut those three repositories from 51
 requests to roughly 27.
 
 A third measured run used 45 requests, 7 of them unattributed. Two resumed
-repositories used 31 requests (69%). The pattern holds across the samples:
-resume polling is the dominant controllable load, and discovery is a stable
-single-digit remainder.
+repositories used 31 requests (69%). A fourth run used 48 requests, again 7
+unattributed; two resumed repositories used 32 requests (67%) and the run's
+p95/max was 93.5 s. The pattern holds across the samples: resume polling is the
+dominant controllable load, and discovery is a stable single-digit remainder.
 
 ## Recommended order
 
