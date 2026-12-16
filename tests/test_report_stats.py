@@ -365,6 +365,24 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(output.getvalue())["timed"], 2)
 
+    def test_rejects_a_non_object_summary(self):
+        payload = self.payload([1.0])
+        payload["summary"] = "ok"
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_rejects_a_non_string_status(self):
+        payload = self.payload([1.0])
+        payload["summary"]["status"] = 1
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_rejects_a_non_object_budget(self):
+        payload = self.payload([1.0])
+        payload["budget"] = "none"
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
     def test_unsupported_schema_version_fails(self):
         payload = self.payload([1.0])
         payload["schema_version"] = 2
