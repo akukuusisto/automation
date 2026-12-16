@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 import sys
+from datetime import datetime
 
 SCHEMA_VERSION = 1
 
@@ -28,6 +29,18 @@ def _check_bool(value, label):
         raise ValueError(f"invalid report {label}: {value!r}")
 
 
+def _parse_timestamp(value):
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return None
+    return parsed.timestamp()
+
+
 def _check_schema(payload):
     version = payload.get("schema_version")
     if version is not None:
@@ -40,6 +53,9 @@ def _check_schema(payload):
         _check_count(payload.get(field), field)
     for field in ("dry_run", "discovery_complete"):
         _check_bool(payload.get(field), field)
+    generated_at = payload.get("generated_at")
+    if generated_at is not None and _parse_timestamp(generated_at) is None:
+        raise ValueError(f"invalid report generated_at: {generated_at!r}")
     budget = payload.get("budget")
     if isinstance(budget, dict):
         for field in ("run_seconds", "repository_seconds"):
@@ -244,14 +260,16 @@ def summarize_many(payloads, slowest_limit=5, api_limit=5, attention_limit=20):
 
 
 def _generated_window(payloads):
-    values = sorted(
-        str(payload["generated_at"])
-        for payload in payloads
-        if payload.get("generated_at")
-    )
-    if not values:
+    entries = []
+    for payload in payloads:
+        value = payload.get("generated_at")
+        timestamp = _parse_timestamp(value)
+        if timestamp is not None:
+            entries.append((timestamp, str(value)))
+    if not entries:
         return {}
-    return {"first": values[0], "last": values[-1]}
+    entries.sort(key=lambda item: item[0])
+    return {"first": entries[0][1], "last": entries[-1][1]}
 
 
 def _positive_int(value):

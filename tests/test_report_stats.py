@@ -271,6 +271,21 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(summary["slowest"][0]["duration_seconds"], 7.0)
         self.assertEqual(summary["slowest"][-1]["duration_seconds"], 3.0)
 
+    def test_generated_window_orders_by_instant_not_text(self):
+        first = self.payload([1.0])
+        second = self.payload([2.0])
+        first["generated_at"] = "2025-12-31T23:30:00-02:00"
+        second["generated_at"] = "2026-01-01T00:00:00+00:00"
+        summary = report_stats.summarize_many([first, second])
+        self.assertEqual(summary["generated_at"]["first"], second["generated_at"])
+        self.assertEqual(summary["generated_at"]["last"], first["generated_at"])
+
+    def test_invalid_generated_at_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["generated_at"] = "not-a-date"
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
     def test_missing_generated_at_is_an_empty_window(self):
         payload = self.payload([1.0])
         payload.pop("generated_at")
