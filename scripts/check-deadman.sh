@@ -94,6 +94,12 @@ info="Viimeisimmän keepalive-ajon ikä: ${age_minutes} min; run_at=${run_at}; s
 echo "$info"
 write_summary "### OpenHands keepalive dead-man" "" "- ${info}"
 
+if [ "$age_minutes" -lt 0 ]; then
+  echo "::error::Viimeisimmän keepalive-ajon aikaleima on tulevaisuudessa (${age_minutes} min). Tarkista kello ja ajon tiedot: ${run_url}"
+  write_summary "" "**At risk:** latest keepalive run timestamp is in the future." "- ${info}"
+  exit 1
+fi
+
 if [ "$status" = "completed" ] && [ "$conclusion" != "success" ]; then
   echo "::error::Viimeisin keepalive-ajo epäonnistui. Tarkista Actions-yhteenveto: ${run_url}"
   write_summary "" "**At risk:** latest keepalive run failed." "- ${run_url}"
