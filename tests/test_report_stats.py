@@ -60,6 +60,22 @@ class ReportStatsTests(unittest.TestCase):
         data = json.loads(output.getvalue())
         self.assertEqual(len(data["rows"]), 2)
 
+    def test_rows_text_shows_flags(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["needs_human"] = True
+        payload["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--rows"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("repo#1", text)
+        self.assertIn("[at-risk,needs-human]", text)
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])

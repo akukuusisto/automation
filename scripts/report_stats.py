@@ -448,9 +448,19 @@ def main(argv=None):
                 else "-"
             )
             api = row["api_calls"] if row["api_calls"] is not None else "-"
+            flags = [
+                name
+                for name, key in (
+                    ("at-risk", "at_risk"),
+                    ("needs-human", "needs_human"),
+                    ("budget-exhausted", "budget_exhausted"),
+                )
+                if row[key]
+            ]
+            suffix = f" [{','.join(flags)}]" if flags else ""
             print(
                 f"  {row['repository'] or '-'} {row['outcome']} "
-                f"{duration} api={api}"
+                f"{duration} api={api}{suffix}"
             )
     if summary["slowest"]:
         print("slowest:")
