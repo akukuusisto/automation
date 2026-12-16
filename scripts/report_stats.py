@@ -115,11 +115,13 @@ def _summarize(
         {
             "repository": row.get("repository", ""),
             "outcome": _final_outcome(row),
+            "at_risk": row.get("at_risk") is True,
             "needs_human": row.get("needs_human") is True,
             "budget_exhausted": _final_outcome(row) == "budget-exhausted",
         }
         for row in rows
-        if row.get("needs_human") is True
+        if row.get("at_risk") is True
+        or row.get("needs_human") is True
         or _final_outcome(row) == "budget-exhausted"
     ]
     return {
@@ -135,6 +137,7 @@ def _summarize(
         "p50_seconds": percentile(durations, 50),
         "p95_seconds": percentile(durations, 95),
         "max_seconds": max(durations) if durations else None,
+        "at_risk": sum(1 for row in rows if row.get("at_risk") is True),
         "budget_exhausted": sum(
             1 for row in rows if _final_outcome(row) == "budget-exhausted"
         ),
@@ -318,6 +321,7 @@ def main(argv=None):
     for key in ("p50_seconds", "p95_seconds", "max_seconds"):
         value = summary[key]
         print(f"{key}: {'-' if value is None else f'{value:.1f}s'}")
+    print(f"at-risk: {summary['at_risk']}")
     print(f"budget-exhausted: {summary['budget_exhausted']}")
     print(f"needs-human: {summary['needs_human']}")
     if summary["slowest"]:
@@ -332,7 +336,7 @@ def main(argv=None):
         for row in summary["attention"]:
             flags = [
                 name
-                for name in ("needs-human", "budget-exhausted")
+                for name in ("at-risk", "needs-human", "budget-exhausted")
                 if row[name.replace("-", "_")]
             ]
             print(

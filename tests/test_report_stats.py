@@ -132,6 +132,15 @@ class ReportStatsTests(unittest.TestCase):
         self.assertTrue(summary["attention"][0]["needs_human"])
         self.assertTrue(summary["attention"][1]["budget_exhausted"])
 
+    def test_at_risk_rows_are_counted_and_listed(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["at_risk"] = True
+        payload["results"][0]["outcome"] = "replacement-failed"
+        summary = report_stats.summarize(payload)
+        self.assertEqual(summary["at_risk"], 1)
+        self.assertEqual(summary["attention"][0]["repository"], "repo#1")
+        self.assertTrue(summary["attention"][0]["at_risk"])
+
     def test_attention_rows_are_printed(self):
         payload = self.payload([1.0])
         payload["results"][0]["needs_human"] = True
@@ -149,6 +158,7 @@ class ReportStatsTests(unittest.TestCase):
             "repo#1 waiting_for_confirmation (needs-human)",
             output.getvalue(),
         )
+        self.assertIn("at-risk: 0", output.getvalue())
 
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
