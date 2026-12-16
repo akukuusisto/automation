@@ -62,6 +62,14 @@ view to find polling-heavy repositories before changing concurrency; keep one
 worker for now. A 10 s resume poll is a
 safe latency trade-off if polling dominates a repository's calls.
 
+First measured run after #199/#200 (8 repositories, run `49724893157`):
+30 requests total. The one resumed repository used 12 requests; the nudged
+repository used 4; the six running repositories used 1 each. Resume polling
+was 40% of the run's requests, so a 10 s poll would roughly halve the slow
+repository's calls without changing the decision for the other seven. The
+remaining 8 requests were discovery or post-loop work not attributed to a
+repository row.
+
 ## Recommended order
 
 1. Decide the `needs-human` policy (finding 2). It is cheap to implement once
