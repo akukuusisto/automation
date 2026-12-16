@@ -242,6 +242,12 @@ class ArgumentValidationTests(unittest.TestCase):
     def test_negative_repository_budget_is_rejected(self):
         self._run_main_with_env(OPENHANDS_REPOSITORY_BUDGET_SECONDS="-1")
 
+    def test_repository_budget_cannot_exceed_run_budget(self):
+        self._run_main_with_env(
+            OPENHANDS_RUN_BUDGET_SECONDS="60",
+            OPENHANDS_REPOSITORY_BUDGET_SECONDS="61",
+        )
+
     def test_repository_budget_requires_once(self):
         with patch.dict(
             os.environ,

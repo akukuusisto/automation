@@ -2697,6 +2697,16 @@ def validate_args(args):
     if getattr(args, "repository_budget", 0) < 0:
         print("--repository-budget ei voi olla negatiivinen", file=sys.stderr)
         sys.exit(2)
+    if (
+        getattr(args, "repository_budget", 0) > 0
+        and getattr(args, "run_budget", 0) > 0
+        and getattr(args, "repository_budget", 0) > getattr(args, "run_budget", 0)
+    ):
+        print(
+            "--repository-budget ei voi ylittää --run-budget",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     if getattr(args, "repository_budget", 0) > 0 and not getattr(args, "once", False):
         print("--repository-budget vaatii --once", file=sys.stderr)
         sys.exit(2)
