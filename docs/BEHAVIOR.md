@@ -120,8 +120,10 @@ written for every `--once` run, including an empty fleet. It has
 `schema_version` 1, `generated_at`, `run_id`, `run_attempt`, `dry_run`,
 `discovery_complete` (`true`, `false`, or `null` when discovery was not
 attempted), `budget` (`run_seconds` and `repository_seconds`, with 0 meaning
-unlimited), `api_calls` (HTTP requests attempted, including retries), and one
-entry per repository. Each entry has the repository label,
+unlimited), `api_calls` (HTTP requests attempted, including retries),
+`api_calls_unattributed` (requests outside per-repository rows, such as
+discovery; `null` when no per-row counts are available), and one entry per
+repository. Each entry has the repository label,
 the short conversation label, the raw outcome, the final outcome, the
 `at_risk` and `needs_human` flags, `duration_seconds` (`null` when the row was
 not timed, otherwise wall-clock seconds spent on that repository), and

@@ -3085,17 +3085,23 @@ class JsonReportTests(unittest.TestCase):
 
     def test_report_includes_per_repository_api_calls(self):
         MODULE._REPO_LABELS.clear()
-        with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "report.json")
-            error = MODULE.write_json_report(
-                [("org/one", "deadbeef", "nudged")],
-                path,
-                api_calls={"org/one": 7},
-            )
-            self.assertIsNone(error)
-            with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
+        original_calls = MODULE.API_CALLS
+        MODULE.API_CALLS = 10
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "report.json")
+                error = MODULE.write_json_report(
+                    [("org/one", "deadbeef", "nudged")],
+                    path,
+                    api_calls={"org/one": 7},
+                )
+                self.assertIsNone(error)
+                with open(path, encoding="utf-8") as fh:
+                    data = json.load(fh)
+        finally:
+            MODULE.API_CALLS = original_calls
         self.assertEqual(data["results"][0]["api_calls"], 7)
+        self.assertEqual(data["api_calls_unattributed"], 3)
 
     def test_report_is_redacted_and_has_summary(self):
         MODULE._REPO_LABELS.clear()
@@ -3118,6 +3124,7 @@ class JsonReportTests(unittest.TestCase):
         rendered = json.dumps(data)
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(data["api_calls"], 0)
+        self.assertIsNone(data["api_calls_unattributed"])
         self.assertIsNone(data["discovery_complete"])
         self.assertEqual(
             data["budget"], {"run_seconds": 0, "repository_seconds": 0}

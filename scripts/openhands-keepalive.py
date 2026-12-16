@@ -2400,6 +2400,12 @@ def write_json_report(
     counts = {}
     for _, _, outcome in results:
         counts[outcome] = counts.get(outcome, 0) + 1
+    attributed_api_calls = None
+    if api_calls is not None:
+        attributed_api_calls = sum(
+            value for value in api_calls.values()
+            if isinstance(value, int) and not isinstance(value, bool)
+        )
     payload = {
         "schema_version": 1,
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
@@ -2414,6 +2420,10 @@ def write_json_report(
             "repository_seconds": int(repository_budget),
         },
         "api_calls": int(API_CALLS),
+        "api_calls_unattributed": (
+            max(0, int(API_CALLS) - attributed_api_calls)
+            if attributed_api_calls is not None else None
+        ),
         "results": [
             {
                 "repository": label_repository(repository),
