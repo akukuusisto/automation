@@ -380,9 +380,10 @@ probe conversations excluded by the scope lists, and four explicit sections:
 
 `scripts/report_stats.py keepalive-report.json` summarizes a downloaded report:
 timed rows, p50, p95, max, at-risk, budget-exhausted, and needs-human counts,
-the attention rows behind those counts, discovery completeness, dry-run state,
-the generated-at window, API calls, the five slowest rows (`--top N`), the five
-most API-heavy rows (`--top-api N`), and the configured budgets. The step
+the attention rows behind those counts (`--attention-limit N`, default 20),
+discovery completeness, dry-run state, the generated-at window, API calls, the
+five slowest rows (`--top N`), the five most API-heavy rows (`--top-api N`),
+and the configured budgets. The step
 summary shows per-repository duration and API calls when available.
 Pass several report paths to pool runs; status, flags, and budgets become
 `mixed` when they differ. A report whose `schema_version` is not the integer 1, or whose `results`

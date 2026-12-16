@@ -155,6 +155,14 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(summary["attention"][0]["repository"], "repo#1")
         self.assertTrue(summary["attention"][0]["at_risk"])
 
+    def test_attention_rows_are_limited(self):
+        payload = self.payload([1.0, 2.0, 3.0])
+        for row in payload["results"]:
+            row["at_risk"] = True
+        summary = report_stats.summarize(payload, attention_limit=2)
+        self.assertEqual(len(summary["attention"]), 2)
+        self.assertEqual(summary["attention_total"], 3)
+
     def test_attention_rows_are_printed(self):
         payload = self.payload([1.0])
         payload["results"][0]["needs_human"] = True
