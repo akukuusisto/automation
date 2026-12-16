@@ -76,6 +76,20 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("repo#1", text)
         self.assertIn("[at-risk,needs-human]", text)
 
+    def test_rows_follow_the_attention_section(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["needs_human"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--rows"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertLess(text.index("attention:"), text.index("rows:"))
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
