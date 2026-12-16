@@ -11,16 +11,20 @@ SCHEMA_VERSION = 1
 
 
 def _check_non_negative(value, label):
-    if isinstance(value, bool):
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"invalid report {label}: {value!r}")
-    if isinstance(value, (int, float)) and value < 0:
+    if not math.isfinite(value) or value < 0:
         raise ValueError(f"invalid report {label}: {value!r}")
 
 
 def _check_count(value, label):
-    if isinstance(value, bool):
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int):
         raise ValueError(f"invalid report {label}: {value!r}")
-    if isinstance(value, int) and value < 0:
+    if value < 0:
         raise ValueError(f"invalid report {label}: {value!r}")
 
 

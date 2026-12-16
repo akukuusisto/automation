@@ -125,6 +125,30 @@ class ReportStatsTests(unittest.TestCase):
         summary = report_stats.summarize(self.payload([1.0]))
         self.assertIsNone(summary["api_calls"])
 
+    def test_non_numeric_duration_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["duration_seconds"] = "1"
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_non_finite_duration_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["duration_seconds"] = float("nan")
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_non_integer_api_call_count_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["api_calls"] = 1.5
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
+    def test_non_numeric_budget_is_rejected(self):
+        payload = self.payload([1.0])
+        payload["budget"]["run_seconds"] = "780"
+        with self.assertRaises(ValueError):
+            report_stats.summarize(payload)
+
     def test_negative_api_call_counts_are_rejected(self):
         for field in ("api_calls", "api_calls_unattributed"):
             payload = self.payload([1.0])
