@@ -5,6 +5,7 @@ import argparse
 import json
 import math
 import sys
+from collections import Counter
 from datetime import datetime
 
 SCHEMA_VERSION = 1
@@ -208,6 +209,7 @@ def _summarize(
                 item["repository"],
             )
         )
+    outcomes = Counter(_final_outcome(row) or "unknown" for row in rows)
     summary = {
         "reports": reports,
         "status": status,
@@ -226,6 +228,7 @@ def _summarize(
             1 for row in rows if _final_outcome(row) == "budget-exhausted"
         ),
         "needs_human": sum(1 for row in rows if row.get("needs_human") is True),
+        "outcomes": dict(sorted(outcomes.items(), key=lambda item: (-item[1], item[0]))),
         "slowest": slowest,
         "top_api_calls": top_api_calls,
         "attention": attention,
@@ -445,6 +448,10 @@ def main(argv=None):
     print(f"at-risk: {summary['at_risk']}")
     print(f"budget-exhausted: {summary['budget_exhausted']}")
     print(f"needs-human: {summary['needs_human']}")
+    if summary["outcomes"]:
+        print("outcomes:")
+        for name, count in summary["outcomes"].items():
+            print(f"  {name}: {count}")
     if summary["slowest"]:
         print("slowest:")
         for row in summary["slowest"]:
