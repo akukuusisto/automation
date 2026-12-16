@@ -1464,7 +1464,10 @@ def wait_for_resumed_sandbox(base_url, headers, conversation_id, sandbox_id, tim
         try:
             conversation = get_conversation(base_url, headers, conversation_id)
         except ConversationNotFound:
-            print(f"  resume wait: conversation {conversation_id[:8]} disappeared")
+            print(
+                "  resume wait: conversation "
+                f"{label_conversation(conversation_id)} disappeared"
+            )
             return WAIT_MISSING
         except Exception as exc:
             print(f"  resume wait -haku ep\u00e4onnistui: {safe_error_label(exc)}")
