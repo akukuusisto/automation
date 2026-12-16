@@ -330,6 +330,11 @@ def main(argv=None):
         default=20,
         help="number of attention rows to show (default: 20)",
     )
+    parser.add_argument(
+        "--fail-on-attention",
+        action="store_true",
+        help="exit 1 when any row needs attention",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -347,9 +352,10 @@ def main(argv=None):
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
+    exit_code = 1 if args.fail_on_attention and summary["attention_total"] else 0
     if args.json:
         print(json.dumps(summary, sort_keys=True))
-        return 0
+        return exit_code
 
     print(f"reports: {summary['reports']}")
     print(f"status: {summary['status']}")
@@ -411,7 +417,7 @@ def main(argv=None):
             f"run={_format_budget(budget.get('run_seconds', 0))} "
             f"repository={_format_budget(budget.get('repository_seconds', 0))}"
         )
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

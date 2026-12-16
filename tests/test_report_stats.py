@@ -247,6 +247,26 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("api-calls-unattributed: unknown", output.getvalue())
         self.assertIn("generated: 2026-01-01T00:00:00+00:00", output.getvalue())
 
+    def test_fail_on_attention_returns_one_for_an_attention_row(self):
+        payload = self.payload([1.0])
+        payload["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            with redirect_stdout(StringIO()):
+                code = report_stats.main([path, "--fail-on-attention"])
+        self.assertEqual(code, 1)
+
+    def test_fail_on_attention_returns_zero_for_a_clean_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([1.0]), fh)
+            with redirect_stdout(StringIO()):
+                code = report_stats.main([path, "--fail-on-attention"])
+        self.assertEqual(code, 0)
+
     def test_main_merges_multiple_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             first = os.path.join(tmp, "first.json")
