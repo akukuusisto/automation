@@ -88,6 +88,14 @@ def _final_outcome(row):
     return parts[-1] if parts else ""
 
 
+def _attention_rank(item):
+    if item["at_risk"]:
+        return 0
+    if item["needs_human"]:
+        return 1
+    return 2
+
+
 def _summarize(
     results,
     status,
@@ -150,6 +158,9 @@ def _summarize(
         or row.get("needs_human") is True
         or _final_outcome(row) == "budget-exhausted"
     ]
+    attention_rows.sort(
+        key=lambda item: (_attention_rank(item), item["repository"])
+    )
     attention = attention_rows[:attention_limit]
     return {
         "reports": reports,
