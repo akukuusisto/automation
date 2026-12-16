@@ -25,6 +25,7 @@ report schema.
 | 4 | Discovery completeness is reported, but the fleet report has no explicit `discovery_complete` field. | **Addressed in #159**: the report now carries `discovery_complete` alongside the `discovery-incomplete` row. | Keep the field and document it as part of the report contract. | No further decision needed unless a dashboard consumer requires a different shape. |
 | 5 | The public-log redaction contract is strong but depends on every new print staying inside the helpers. | `label_repository`, `label_conversation`, `label_title`, and `safe_error_label` are used consistently today. #175 now pins the `GITHUB_ACTIONS` verbose suppression, but there is still no automated scan of every print path. | Add a test that scans new output paths for raw IDs, or keep the current review discipline. | Whether to invest in an automated log-leak check. |
 | 6 | The external timer is a single point of failure by design. | The dead-man workflow fails when the latest dispatch is stale or unsuccessful; it cannot alert when the timer itself stops sending. | Configure the external timer to alert on its own failures, or add a second independent trigger. | Ops decision; no code change required. |
+| 7 | The `Retry-After` ceiling is 30 s, so a longer rate-limit window can exhaust the retry attempts. | `parse_retry_after()` and `_get_retry_delay()` both cap at 30 s; `get_conversation()` tries three times. A `Retry-After: 120` response is retried at 30 s and 60 s, then fails. | Decide whether to honor up to 60-120 s, bounded by the remaining run budget, or keep the short cap and accept a failed pass. | Ops decision: a longer wait can recover a rate-limited pass but holds the job slot; a short wait fails fast. |
 
 ## Measured budget sample
 
@@ -91,7 +92,7 @@ single-digit remainder.
 3. Choose a default per-repository cap for finding 1. The mechanism exists and
    the measured sample points to 90 s; the remaining question is the value, not
    the code.
-4. Treat findings 5-6 as documentation or follow-up work unless a concrete
+4. Treat findings 5-7 as documentation or follow-up work unless a concrete
    incident makes them urgent.
 5. Watch the new API-call counter and decide whether a longer resume poll is
    worth the extra latency. Do not raise concurrency without that data.
@@ -118,6 +119,23 @@ single-digit remainder.
 Recommendation: keep the cache as best-effort state, document that a reset is
 safe, and add a durable store only if an incident shows that a reset caused a
 missed escalation.
+
+### Retry-After ceiling (finding 7)
+
+The API client caps every server-requested backoff at 30 s, even when the
+server asks for longer. With three attempts, a 120 s window is tried at 30 s and
+60 s and then fails. That is deliberate: a long sleep holds the job slot and can
+push the rest of the fleet past the run budget.
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Keep the 30 s cap | Fails fast when the server asks for more than 30 s. | A recoverable rate-limit pass is reported as at risk. | Keep unless 429s appear in reports. |
+| Raise the cap to 60 s | Covers common secondary-limit windows. | One slow row can consume 120 s of retry sleep. | Reasonable first step if 429s appear. |
+| Honor `Retry-After` up to the remaining budget | Recovers the longest advertised window. | A single row can consume most of a run; needs a separate per-row guard. | Only with the per-repository cap enabled and measured. |
+
+Recommendation: keep the short cap until a report shows a 429 that the current
+retries did not clear. If that happens, raise the ceiling to 60 s first, add a
+test with a 60 s header, and revisit only with measured data.
 
 ## Security posture
 
