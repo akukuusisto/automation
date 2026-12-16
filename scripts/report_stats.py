@@ -443,29 +443,6 @@ def main(argv=None):
     print(f"at-risk: {summary['at_risk']}")
     print(f"budget-exhausted: {summary['budget_exhausted']}")
     print(f"needs-human: {summary['needs_human']}")
-    if summary.get("rows"):
-        print("rows:")
-        for row in summary["rows"]:
-            duration = (
-                f"{row['duration_seconds']:.1f}s"
-                if row["duration_seconds"] is not None
-                else "-"
-            )
-            api = row["api_calls"] if row["api_calls"] is not None else "-"
-            flags = [
-                name
-                for name, key in (
-                    ("at-risk", "at_risk"),
-                    ("needs-human", "needs_human"),
-                    ("budget-exhausted", "budget_exhausted"),
-                )
-                if row[key]
-            ]
-            suffix = f" [{','.join(flags)}]" if flags else ""
-            print(
-                f"  {row['repository'] or '-'} {row['outcome']} "
-                f"{duration} api={api}{suffix}"
-            )
     if summary["slowest"]:
         print("slowest:")
         for row in summary["slowest"]:
@@ -501,6 +478,29 @@ def main(argv=None):
             f"run={_format_budget(budget.get('run_seconds', 0))} "
             f"repository={_format_budget(budget.get('repository_seconds', 0))}"
         )
+    if summary.get("rows"):
+        print("rows:")
+        for row in summary["rows"]:
+            duration = (
+                f"{row['duration_seconds']:.1f}s"
+                if row["duration_seconds"] is not None
+                else "-"
+            )
+            api = row["api_calls"] if row["api_calls"] is not None else "-"
+            flags = [
+                name
+                for name, key in (
+                    ("at-risk", "at_risk"),
+                    ("needs-human", "needs_human"),
+                    ("budget-exhausted", "budget_exhausted"),
+                )
+                if row[key]
+            ]
+            suffix = f" [{','.join(flags)}]" if flags else ""
+            print(
+                f"  {row['repository'] or '-'} {row['outcome']} "
+                f"{duration} api={api}{suffix}"
+            )
     return exit_code
 
 
