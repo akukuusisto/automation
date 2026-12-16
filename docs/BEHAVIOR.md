@@ -371,8 +371,8 @@ probe conversations excluded by the scope lists, and four explicit sections:
 timed rows, p50, p95, max, budget-exhausted rows, needs-human rows, discovery
 completeness, dry-run state, the generated-at window, the five slowest rows
 (adjustable with `--top N`), and the configured budgets.
-Pass several report paths to pool runs; status and flags become `mixed` when
-they differ. A report whose `schema_version` is not the integer 1, or whose `results`
+Pass several report paths to pool runs; status, flags, and budgets become
+`mixed` when they differ. A report whose `schema_version` is not the integer 1, or whose `results`
 contains a non-object row, is rejected with exit 2 instead of being misread. Add `--json` for machine output. This is the measurement step the
 reliability review asks for before choosing a per-repository default.
 

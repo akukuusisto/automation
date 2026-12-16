@@ -112,7 +112,12 @@ def summarize_many(payloads, slowest_limit=5):
         if isinstance(budget, dict):
             budgets.add(json.dumps(budget, sort_keys=True))
     status = statuses.pop() if len(statuses) == 1 else "mixed"
-    budget = json.loads(next(iter(budgets))) if len(budgets) == 1 else {}
+    if len(budgets) == 1:
+        budget = json.loads(next(iter(budgets)))
+    elif budgets:
+        budget = {"run_seconds": "mixed", "repository_seconds": "mixed"}
+    else:
+        budget = {}
 
     def flag(key):
         values = {payload.get(key) for payload in payloads}
@@ -146,6 +151,12 @@ def _positive_int(value):
     if number < 1:
         raise argparse.ArgumentTypeError("must be at least 1")
     return number
+
+
+def _format_budget(value):
+    if value == "mixed":
+        return "mixed"
+    return f"{value}s"
 
 
 def _format_flag(value):
@@ -210,11 +221,12 @@ def main(argv=None):
                 f"  {row['repository'] or '-'} "
                 f"{row['duration_seconds']:.1f}s {row['outcome']}"
             )
-    if summary["budget"]:
+    budget = summary["budget"]
+    if budget:
         print(
             "budget: "
-            f"run={summary['budget'].get('run_seconds', 0)}s "
-            f"repository={summary['budget'].get('repository_seconds', 0)}s"
+            f"run={_format_budget(budget.get('run_seconds', 0))} "
+            f"repository={_format_budget(budget.get('repository_seconds', 0))}"
         )
     return 0
 
