@@ -11,7 +11,11 @@ SCHEMA_VERSION = 1
 
 def _check_schema(payload):
     version = payload.get("schema_version")
-    if version is not None and version != SCHEMA_VERSION:
+    if version is None:
+        return
+    if isinstance(version, bool) or not isinstance(version, int):
+        raise ValueError(f"invalid report schema version: {version!r}")
+    if version != SCHEMA_VERSION:
         raise ValueError(f"unsupported report schema version: {version}")
 
 
