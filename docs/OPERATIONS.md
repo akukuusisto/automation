@@ -45,6 +45,20 @@ counts can sum to less than the total. A report whose explicit
 accepted. Pool several artifacts to compare runs; status and flags become
 `mixed` when the inputs disagree.
 
+## Exit codes
+
+| Code | Source | Meaning |
+|---|---|---|
+| 0 | keepalive, `report_stats` | Success. |
+| 1 | `report_stats --fail-on-attention` | At least one attention row exists. |
+| 2 | keepalive, `report_stats` | Invalid configuration, argument, or malformed report. |
+| 3 | keepalive `--fail-on-attention` | A conversation needs a human and the switch is on. |
+| 4 | keepalive `--fail-on-risk` | At least one repository ended in an unresolved risk state. |
+
+A run with both a needs-human row and an at-risk row exits 3 because the
+attention check runs first. Fix the confirmation or turn the switch off before
+using the risk code to classify the failure.
+
 ## Validation fails
 
 Run the same commands locally:
