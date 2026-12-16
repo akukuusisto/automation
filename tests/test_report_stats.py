@@ -197,6 +197,19 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("not a JSON object", stderr.getvalue())
 
+    def test_non_object_result_fails(self):
+        payload = self.payload([1.0])
+        payload["results"] = [None]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            stderr = StringIO()
+            with redirect_stderr(stderr):
+                code = report_stats.main([path])
+        self.assertEqual(code, 2)
+        self.assertIn("report results must be objects", stderr.getvalue())
+
     def test_invalid_report_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")

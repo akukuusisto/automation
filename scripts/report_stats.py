@@ -39,7 +39,9 @@ def _summarize(
 ):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
-    rows = [row for row in results if isinstance(row, dict)]
+    if not all(isinstance(row, dict) for row in results):
+        raise ValueError("report results must be objects")
+    rows = results
     timed = [
         (float(row["duration_seconds"]), row)
         for row in rows
