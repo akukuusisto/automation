@@ -341,7 +341,8 @@ ready. Therefore:
   unsuccessful, and fails if the dispatch is older than ~45 minutes. Age is
   measured from the run start time, falling back to its creation time when it
   has not started yet; a re-run is therefore not judged by the original
-  creation time. The parser accepts ISO-8601 timestamps with fractional
+  creation time. A timestamp more than a minute in the future is rejected
+  instead of producing a negative age that would look fresh. The parser accepts ISO-8601 timestamps with fractional
   seconds and does not depend on GNU `date`. It reads the repository from
   `GITHUB_REPOSITORY` and the branch from `DEADMAN_BRANCH` (the workflow sets
   that to the repository default branch; the script falls back to `main`). It

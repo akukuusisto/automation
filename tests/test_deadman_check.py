@@ -25,6 +25,13 @@ def minutes_ago(minutes):
     return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
+def minutes_from_now(minutes):
+    moment = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(
+        minutes=minutes
+    )
+    return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
 def fractional_minutes_ago(minutes):
     moment = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
         minutes=minutes
@@ -112,6 +119,15 @@ class DeadmanCheckTests(unittest.TestCase):
         self.assertIn("https://run/1", proc.stdout)
         self.assertIn("run_at=", proc.stdout)
         self.assertIn("status=completed", proc.stdout)
+
+    def test_future_run_timestamp_fails(self):
+        proc = self._run(
+            "|".join(
+                [minutes_from_now(5), "completed", "success", "https://run/1"]
+            )
+        )
+        self.assertNotEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("tulevaisuudessa", (proc.stdout + proc.stderr).lower())
 
     def test_default_repository_is_used_without_github_repository(self):
         proc = self._run(
