@@ -20,7 +20,7 @@ gh run watch
 The run also appends `scripts/report_stats.py` output to the step summary:
 timed rows, p50/p95/max, API calls, budget exhaustion, needs-human rows,
 discovery and dry-run flags, the generated-at window, the five slowest rows,
-and the configured budgets.
+the five most API-heavy rows, and the configured budgets.
 
 Download the `keepalive-report-<run_id>` artifact and read it locally:
 

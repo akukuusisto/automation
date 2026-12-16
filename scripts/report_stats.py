@@ -37,6 +37,7 @@ def _summarize(
     generated_at,
     api_calls,
     slowest_limit,
+    api_limit,
 ):
     if not isinstance(results, list):
         raise ValueError("report has no results list")
@@ -60,6 +61,19 @@ def _summarize(
             :slowest_limit
         ]
     ]
+    api_rows = [
+        {
+            "repository": row.get("repository", ""),
+            "api_calls": row["api_calls"],
+            "outcome": row.get("outcome", ""),
+        }
+        for row in rows
+        if isinstance(row.get("api_calls"), int)
+        and not isinstance(row.get("api_calls"), bool)
+    ]
+    top_api_calls = sorted(
+        api_rows, key=lambda item: item["api_calls"], reverse=True
+    )[:api_limit]
     return {
         "reports": reports,
         "status": status,
@@ -77,11 +91,12 @@ def _summarize(
         ),
         "needs_human": sum(1 for row in rows if row.get("needs_human") is True),
         "slowest": slowest,
+        "top_api_calls": top_api_calls,
         "budget": budget if isinstance(budget, dict) else {},
     }
 
 
-def summarize(payload, slowest_limit=5):
+def summarize(payload, slowest_limit=5, api_limit=5):
     if not isinstance(payload, dict):
         raise ValueError("report is not a JSON object")
     _check_schema(payload)
@@ -95,10 +110,11 @@ def summarize(payload, slowest_limit=5):
         _generated_window([payload]),
         payload.get("api_calls"),
         slowest_limit,
+        api_limit,
     )
 
 
-def summarize_many(payloads, slowest_limit=5):
+def summarize_many(payloads, slowest_limit=5, api_limit=5):
     results = []
     statuses = set()
     budgets = set()
@@ -144,6 +160,7 @@ def summarize_many(payloads, slowest_limit=5):
         _generated_window(payloads),
         api_calls,
         slowest_limit,
+        api_limit,
     )
 
 
@@ -193,6 +210,12 @@ def main(argv=None):
         default=5,
         help="number of slowest rows to show (default: 5)",
     )
+    parser.add_argument(
+        "--top-api",
+        type=_positive_int,
+        default=5,
+        help="number of API-heavy rows to show (default: 5)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -200,7 +223,9 @@ def main(argv=None):
         for path in args.reports:
             with open(path, encoding="utf-8") as fh:
                 payloads.append(json.load(fh))
-        summary = summarize_many(payloads, slowest_limit=args.top)
+        summary = summarize_many(
+            payloads, slowest_limit=args.top, api_limit=args.top_api
+        )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
@@ -234,6 +259,13 @@ def main(argv=None):
             print(
                 f"  {row['repository'] or '-'} "
                 f"{row['duration_seconds']:.1f}s {row['outcome']}"
+            )
+    if summary["top_api_calls"]:
+        print("top API calls:")
+        for row in summary["top_api_calls"]:
+            print(
+                f"  {row['repository'] or '-'} "
+                f"{row['api_calls']} calls {row['outcome']}"
             )
     budget = summary["budget"]
     if budget:
