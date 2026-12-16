@@ -18,9 +18,22 @@ gh run watch
 ```
 
 The run also appends `scripts/report_stats.py` output to the step summary:
-timed rows, p50/p95/max, budget exhaustion, needs-human rows, and the
-configured budgets. Use the downloaded artifact with the same script when you
-need machine-readable output.
+timed rows, p50/p95/max, budget exhaustion, needs-human rows, discovery and
+dry-run flags, the generated-at window, the five slowest rows, and the
+configured budgets.
+
+Download the `keepalive-report-<run_id>` artifact and read it locally:
+
+```bash
+python3 scripts/report_stats.py keepalive-report.json
+python3 scripts/report_stats.py keepalive-report.json --top 10 --json
+python3 scripts/report_stats.py run-1.json run-2.json
+```
+
+`--top N` changes the slowest-row count. A report whose explicit
+`schema_version` is not 1 exits 2; a report that omits the field is still
+accepted. Pool several artifacts to compare runs; status and flags become
+`mixed` when the inputs disagree.
 
 ## Validation fails
 
