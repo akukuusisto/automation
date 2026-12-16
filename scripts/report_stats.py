@@ -9,6 +9,13 @@ import sys
 SCHEMA_VERSION = 1
 
 
+def _check_non_negative(value, label):
+    if isinstance(value, bool):
+        raise ValueError(f"invalid report {label}: {value!r}")
+    if isinstance(value, (int, float)) and value < 0:
+        raise ValueError(f"invalid report {label}: {value!r}")
+
+
 def _check_count(value, label):
     if isinstance(value, bool):
         raise ValueError(f"invalid report {label}: {value!r}")
@@ -26,11 +33,18 @@ def _check_schema(payload):
 
     for field in ("api_calls", "api_calls_unattributed"):
         _check_count(payload.get(field), field)
+    budget = payload.get("budget")
+    if isinstance(budget, dict):
+        for field in ("run_seconds", "repository_seconds"):
+            _check_non_negative(budget.get(field), f"budget {field}")
     results = payload.get("results")
     if isinstance(results, list):
         for row in results:
             if isinstance(row, dict):
                 _check_count(row.get("api_calls"), "row api_calls")
+                _check_non_negative(
+                    row.get("duration_seconds"), "row duration_seconds"
+                )
 
 
 def percentile(values, percent):
