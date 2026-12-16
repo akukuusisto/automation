@@ -1,13 +1,19 @@
 import pathlib
+import re
 import unittest
 
 
-WORKFLOW = (
+WORKFLOWS = (
     pathlib.Path(__file__).resolve().parents[1]
     / ".github"
     / "workflows"
-    / "openhands-keepalive.yml"
+    / "openhands-keepalive.yml",
+    pathlib.Path(__file__).resolve().parents[1]
+    / ".github"
+    / "workflows"
+    / "keepalive-deadman.yml",
 )
+WORKFLOW = WORKFLOWS[0]
 
 
 class WorkflowContractTests(unittest.TestCase):
@@ -27,6 +33,20 @@ class WorkflowContractTests(unittest.TestCase):
 
     def test_workflow_has_read_only_permissions(self):
         self.assertIn("permissions:\n  contents: read\n", self.text)
+
+    def test_actions_are_pinned_to_full_commits(self):
+        for path in WORKFLOWS:
+            text = path.read_text(encoding="utf-8")
+            refs = re.findall(r"^\s*uses:\s*([^\s#]+)", text, re.M)
+            self.assertTrue(refs, path.name)
+            for ref in refs:
+                if ref.startswith("./") or ref.startswith("docker://"):
+                    continue
+                self.assertRegex(
+                    ref,
+                    r"^[^@]+@[0-9a-f]{40}$",
+                    f"{path.name} uses an unpinned action: {ref}",
+                )
 
     def test_report_summary_step_cannot_fail_the_run(self):
         marker = "      - name: Summarize keepalive report\n"
