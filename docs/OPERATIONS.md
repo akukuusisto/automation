@@ -39,7 +39,8 @@ API-heavy-row count; use it to find a repository whose resume polling dominates
 a run. `--attention-limit N` changes the attention-row count, and
 `--fail-on-attention` exits 1 when any attention row exists. `--rows` adds
 every repository row, sorted by duration, to the text or JSON output; the
-default keeps the summary compact. The run total includes discovery and post-loop work, so per-repository
+default keeps the summary compact. Set the repository variable
+`OPENHANDS_REPORT_ROWS=true` to pass `--rows` to the step summary. The run total includes discovery and post-loop work, so per-repository
 counts can sum to less than the total. A report whose explicit
 `schema_version` is not 1 exits 2; a report that omits the field is still
 accepted. Pool several artifacts to compare runs; status and flags become
