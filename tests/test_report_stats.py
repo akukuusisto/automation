@@ -96,6 +96,20 @@ class ReportStatsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report_stats.summarize(payload)
 
+    def test_non_boolean_flags_are_rejected(self):
+        for field in ("dry_run", "discovery_complete"):
+            payload = self.payload([1.0])
+            payload[field] = "false"
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    report_stats.summarize(payload)
+        for field in ("at_risk", "needs_human"):
+            payload = self.payload([1.0])
+            payload["results"][0][field] = "true"
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    report_stats.summarize(payload)
+
     def test_negative_duration_is_rejected(self):
         payload = self.payload([1.0])
         payload["results"][0]["duration_seconds"] = -1
