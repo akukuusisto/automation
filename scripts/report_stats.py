@@ -55,6 +55,14 @@ def percentile(values, percent):
     return ordered[rank - 1]
 
 
+def _final_outcome(row):
+    final = row.get("final_outcome")
+    if isinstance(final, str) and final:
+        return final
+    parts = [part for part in str(row.get("outcome", "")).split("->") if part]
+    return parts[-1] if parts else ""
+
+
 def _summarize(
     results,
     status,
@@ -117,7 +125,7 @@ def _summarize(
         "p95_seconds": percentile(durations, 95),
         "max_seconds": max(durations) if durations else None,
         "budget_exhausted": sum(
-            1 for row in rows if row.get("outcome") == "budget-exhausted"
+            1 for row in rows if _final_outcome(row) == "budget-exhausted"
         ),
         "needs_human": sum(1 for row in rows if row.get("needs_human") is True),
         "slowest": slowest,

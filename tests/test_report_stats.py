@@ -110,6 +110,14 @@ class ReportStatsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     report_stats.summarize(payload)
 
+    def test_budget_exhausted_uses_final_outcome(self):
+        payload = self.payload([1.0, 2.0])
+        payload["results"][0]["outcome"] = "resumed->budget-exhausted"
+        payload["results"][0]["final_outcome"] = "budget-exhausted"
+        payload["results"][1]["outcome"] = "budget-exhausted"
+        summary = report_stats.summarize(payload)
+        self.assertEqual(summary["budget_exhausted"], 2)
+
     def test_mixed_budgets_are_marked(self):
         first = self.payload([1.0])
         second = self.payload([2.0])
