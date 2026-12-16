@@ -56,7 +56,16 @@ def _check_schema(payload):
     generated_at = payload.get("generated_at")
     if generated_at is not None and _parse_timestamp(generated_at) is None:
         raise ValueError(f"invalid report generated_at: {generated_at!r}")
+    summary = payload.get("summary")
+    if summary is not None:
+        if not isinstance(summary, dict):
+            raise ValueError("report summary must be an object")
+        status = summary.get("status")
+        if status is not None and not isinstance(status, str):
+            raise ValueError(f"invalid report status: {status!r}")
     budget = payload.get("budget")
+    if budget is not None and not isinstance(budget, dict):
+        raise ValueError("report budget must be an object")
     if isinstance(budget, dict):
         for field in ("run_seconds", "repository_seconds"):
             _check_non_negative(budget.get(field), f"budget {field}")
