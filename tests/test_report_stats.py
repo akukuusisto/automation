@@ -41,6 +41,31 @@ class ReportStatsTests(unittest.TestCase):
         summary = report_stats.summarize_many([first, second])
         self.assertEqual(summary["api_calls"], 15)
 
+    def test_top_api_calls_are_sorted(self):
+        payload = self.payload([1.0, 2.0])
+        payload["results"][0]["api_calls"] = 3
+        payload["results"][1]["api_calls"] = 9
+        summary = report_stats.summarize(payload, api_limit=1)
+        self.assertEqual(len(summary["top_api_calls"]), 1)
+        self.assertEqual(summary["top_api_calls"][0]["repository"], "repo#2")
+        self.assertEqual(summary["top_api_calls"][0]["api_calls"], 9)
+
+    def test_top_api_limit_is_applied_by_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            payload = self.payload([1.0, 2.0])
+            payload["results"][0]["api_calls"] = 3
+            payload["results"][1]["api_calls"] = 9
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path, "--json", "--top-api", "1"])
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(len(data["top_api_calls"]), 1)
+        self.assertEqual(data["top_api_calls"][0]["api_calls"], 9)
+
     def test_missing_api_calls_is_unknown(self):
         summary = report_stats.summarize(self.payload([1.0]))
         self.assertIsNone(summary["api_calls"])
