@@ -433,6 +433,8 @@ redacts repository names (`repo#1`, `repo#2`, ...), conversation titles
 identifiers. API response bodies, exception messages, event payloads, and start-task
 error details are never printed. `OPENHANDS_VERBOSE=1` may be used locally but is
 forcibly ignored inside GitHub Actions.
+`tests/test_redaction_contract.py` scans every `print` call for an unwrapped
+sensitive name; a new raw print fails the suite.
 
 ## Configuration check
 
