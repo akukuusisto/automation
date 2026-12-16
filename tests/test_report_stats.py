@@ -33,6 +33,16 @@ class ReportStatsTests(unittest.TestCase):
             ],
         }
 
+    def test_mixed_budgets_are_marked(self):
+        first = self.payload([1.0])
+        second = self.payload([2.0])
+        second["budget"]["repository_seconds"] = 90
+        summary = report_stats.summarize_many([first, second])
+        self.assertEqual(summary["budget"]["run_seconds"], "mixed")
+        self.assertEqual(summary["budget"]["repository_seconds"], "mixed")
+        self.assertEqual(report_stats._format_budget("mixed"), "mixed")
+        self.assertEqual(report_stats._format_budget(90), "90s")
+
     def test_percentiles_use_nearest_rank(self):
         self.assertIsNone(report_stats.percentile([], 50))
         self.assertEqual(report_stats.percentile([40, 10, 30, 20], 50), 20)
