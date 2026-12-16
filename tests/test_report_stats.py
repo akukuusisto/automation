@@ -90,6 +90,20 @@ class ReportStatsTests(unittest.TestCase):
         text = output.getvalue()
         self.assertLess(text.index("attention:"), text.index("rows:"))
 
+    def test_null_budget_values_render_as_dash(self):
+        payload = self.payload([1.0])
+        payload["budget"]["run_seconds"] = None
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([path])
+        self.assertEqual(code, 0)
+        self.assertIn("run=-", output.getvalue())
+        self.assertNotIn("Nones", output.getvalue())
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])

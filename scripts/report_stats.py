@@ -348,6 +348,8 @@ def _positive_int(value):
 def _format_budget(value):
     if value == "mixed":
         return "mixed"
+    if value is None:
+        return "-"
     return f"{value}s"
 
 
