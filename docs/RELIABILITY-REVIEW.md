@@ -39,6 +39,26 @@ set `OPENHANDS_REPOSITORY_BUDGET_SECONDS=90` and revisit if budget-exhausted
 rows rise. Keeping `0` is defensible while no run has exhausted the budget, but
 the sample shows the tail is long enough to matter.
 
+## API load profile
+
+The script has per-request retries but no global rate limiter, and it runs
+repositories sequentially. The worst case for one managed repository is:
+
+- 1 status `GET` before the decision;
+- 1 event-search `GET` while waiting;
+- 1 resume `POST`;
+- up to 18 status `GET`s while polling a resumed sandbox (90 s at 5 s);
+- 1 send-message `POST`;
+- 1 start `POST` plus up to 12 status polls for a replacement conversation.
+
+Discovery adds one `search` `GET` per page. Eight repositories can therefore
+issue well over 150 sequential requests in a run. The workflow runs once, so
+the risk is a burst and tail latency rather than sustained QPS.
+
+Recommendation: count API calls in the report before changing concurrency;
+keep one worker; consider a 10 s resume poll if 5 s is unnecessary. This is a
+measurement gap, not a reason to add parallelism now.
+
 ## Recommended order
 
 1. Decide the `needs-human` policy (finding 2). It is cheap to implement once
@@ -50,6 +70,8 @@ the sample shows the tail is long enough to matter.
    the code.
 4. Treat findings 5-6 as documentation or follow-up work unless a concrete
    incident makes them urgent.
+5. Decide whether to add API-call counters and a longer resume poll. Do not
+   raise concurrency before that measurement exists.
 
 ## Decision options
 
@@ -107,8 +129,9 @@ dependencies only if the repository adopts a stricter supply-chain policy.
 
 ## Next step
 
-A human should choose the `needs-human` policy (finding 2) and whether the
-retry state needs a durable store (finding 3). Both are product and operations
+A human should choose the `needs-human` policy (finding 2), whether the retry
+state needs a durable store (finding 3), and whether API-call counters are
+worth adding before any concurrency change. These are product and operations
 decisions, not mechanical fixes. Finding 1 now needs only a default value; the
 measured sample (p95 71.1 s, max 118.4 s, no exhausted rows) supports 90 s, and
 `scripts/report_stats.py` keeps that evidence reproducible.
