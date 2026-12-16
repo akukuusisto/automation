@@ -23,6 +23,11 @@ def _check_count(value, label):
         raise ValueError(f"invalid report {label}: {value!r}")
 
 
+def _check_bool(value, label):
+    if value is not None and not isinstance(value, bool):
+        raise ValueError(f"invalid report {label}: {value!r}")
+
+
 def _check_schema(payload):
     version = payload.get("schema_version")
     if version is not None:
@@ -33,6 +38,8 @@ def _check_schema(payload):
 
     for field in ("api_calls", "api_calls_unattributed"):
         _check_count(payload.get(field), field)
+    for field in ("dry_run", "discovery_complete"):
+        _check_bool(payload.get(field), field)
     budget = payload.get("budget")
     if isinstance(budget, dict):
         for field in ("run_seconds", "repository_seconds"):
@@ -45,6 +52,8 @@ def _check_schema(payload):
                 _check_non_negative(
                     row.get("duration_seconds"), "row duration_seconds"
                 )
+                for field in ("at_risk", "needs_human"):
+                    _check_bool(row.get(field), f"row {field}")
 
 
 def percentile(values, percent):
