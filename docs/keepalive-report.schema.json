@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/akukuusisto/automation/docs/keepalive-report.schema.json",
+  "title": "OpenHands keepalive run report",
+  "description": "Schema for the redacted JSON report written by scripts/openhands-keepalive.py --once.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "run_id",
+    "run_attempt",
+    "dry_run",
+    "discovery_complete",
+    "budget",
+    "api_calls",
+    "api_calls_unattributed",
+    "results",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "run_id": {"type": "string"},
+    "run_attempt": {"type": "string"},
+    "dry_run": {"type": "boolean"},
+    "discovery_complete": {"type": ["boolean", "null"]},
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_seconds", "repository_seconds"],
+      "properties": {
+        "run_seconds": {"type": "integer", "minimum": 0},
+        "repository_seconds": {"type": "integer", "minimum": 0}
+      }
+    },
+    "api_calls": {"type": "integer", "minimum": 0},
+    "api_calls_unattributed": {"type": ["integer", "null"], "minimum": 0},
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repository",
+          "conversation",
+          "outcome",
+          "final_outcome",
+          "at_risk",
+          "needs_human",
+          "duration_seconds",
+          "api_calls"
+        ],
+        "properties": {
+          "repository": {"type": "string"},
+          "conversation": {"type": "string"},
+          "outcome": {"type": "string"},
+          "final_outcome": {"type": "string"},
+          "at_risk": {"type": "boolean"},
+          "needs_human": {"type": "boolean"},
+          "duration_seconds": {"type": ["number", "null"], "minimum": 0},
+          "api_calls": {"type": ["integer", "null"], "minimum": 0}
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "total",
+        "at_risk",
+        "needs_human",
+        "in_progress",
+        "recovered",
+        "excluded_repositories",
+        "excluded_probes",
+        "counts"
+      ],
+      "properties": {
+        "status": {
+          "enum": ["at-risk", "needs-human", "in-progress", "ok", "empty"]
+        },
+        "total": {"type": "integer", "minimum": 0},
+        "at_risk": {"type": "integer", "minimum": 0},
+        "needs_human": {"type": "integer", "minimum": 0},
+        "in_progress": {"type": "integer", "minimum": 0},
+        "recovered": {"type": "integer", "minimum": 0},
+        "excluded_repositories": {"type": "integer", "minimum": 0},
+        "excluded_probes": {"type": "integer", "minimum": 0},
+        "counts": {
+          "type": "object",
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

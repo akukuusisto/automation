@@ -145,6 +145,8 @@ python3 scripts/report_stats.py run-1.json run-2.json --json
 python3 scripts/report_stats.py keepalive-report.json --top 10
 ```
 
+The report has a machine-readable schema at
+[`docs/keepalive-report.schema.json`](docs/keepalive-report.schema.json).
 The output includes fleet p50/p95/max, API calls, unattributed API calls, the
 five slowest rows (`--top N`), the five most API-heavy rows (`--top-api N`),
 discovery and dry-run flags, budget exhaustion, needs-human counts, and the

@@ -136,9 +136,12 @@ summary contains a single `status` (`at-risk`, `needs-human`,
 outcome counts, and the number of repositories and probe conversations excluded
 by the scope lists. The workflow
 writes `keepalive-report.json` and uploads it as a
-`keepalive-report-<run_id>` artifact with 14-day retention. A missing report
-fails the upload step, so the contract is enforced. A failed report write is
-`report-error`, which is at risk.
+`keepalive-report-<run_id>` artifact with 14-day retention. The
+machine-readable contract is
+[`keepalive-report.schema.json`](keepalive-report.schema.json), and
+`tests/test_report_schema.py` validates the writer output against it. A missing
+report fails the upload step, so the contract is enforced. A failed report
+write is `report-error`, which is at risk.
 
 ### Loop mode never stops
 
