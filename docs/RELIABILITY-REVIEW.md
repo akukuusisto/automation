@@ -138,6 +138,7 @@ dominant controllable load, and discovery is a stable single-digit remainder.
    (finding 11); additive fields need no action.
 8. Choose an external failure notification and its owner (finding 12). The
    workflows fail correctly, but a red run is easy to miss.
+9. Enable Dependabot alerts. It is a repository setting, not a code change.
 
 ## Decision options
 
@@ -293,6 +294,10 @@ Reviewed against the workflow and script on current `main`:
   GitHub Actions.
 - The retry-state cache contains conversation IDs, but it is repository-scoped
   and never written to logs or the report.
+- Dependabot alerts are disabled for the repository. Enable them in Settings ->
+  Code security so the single runtime dependency and the pinned actions get
+  vulnerability notices. This is an owner setting; the code does not need to
+  change.
 
 Residual risks are supply chain and external trust, not the script's own
 output: a dependency range rather than hashes, the external timer's dispatch
