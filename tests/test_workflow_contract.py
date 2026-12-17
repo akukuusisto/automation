@@ -83,14 +83,12 @@ class WorkflowContractTests(unittest.TestCase):
         )
         self.assertIn("Baseline report cache restore failed", self.text)
 
-    def test_baseline_stage_requires_a_supported_report(self):
+    def test_baseline_stage_uses_the_validator(self):
         marker = "      - name: Stage baseline report\n"
         start = self.text.index(marker)
-        block = self.text[start:start + 1200]
-        self.assertIn("schema_version", block)
-        self.assertIn("results", block)
-        self.assertIn("generated_at", block)
-        self.assertIn("dry_run", block)
+        block = self.text[start:start + 800]
+        self.assertIn("scripts/validate_report.py", block)
+        self.assertIn("Keeping the previous baseline", block)
 
     def test_baseline_report_is_cached_separately(self):
         self.assertIn("path: baseline-keepalive-report.json", self.text)
