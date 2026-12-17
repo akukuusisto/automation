@@ -230,10 +230,16 @@ jobs:
         shell: bash
         run: |
           if [ ! -f keepalive-report.json ]; then
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              echo "_No report; baseline unchanged._" >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
           fi
           if ! reason="$(python3 scripts/validate_report.py keepalive-report.json 2>&1)"; then
             echo "Keeping the previous baseline: ${reason}"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              echo "_Baseline not updated: ${reason}_" >> "$GITHUB_STEP_SUMMARY"
+            fi
             exit 0
           fi
           cp keepalive-report.json baseline-keepalive-report.json
