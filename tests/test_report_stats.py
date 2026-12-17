@@ -266,6 +266,25 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("dry-run: false -> true", output.getvalue())
 
+    def test_compare_reports_budget_changes(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0])
+        second["budget"] = {"run_seconds": 600, "repository_seconds": 120}
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first_path, second_path, "--compare"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("budget: run 780s/repo 180s -> run 600s/repo 120s", text)
+        self.assertIn("budget changed", text)
+
     def test_compare_reports_unattributed_api_calls(self):
         first = self.payload([1.0])
         second = self.payload([1.0])
@@ -372,6 +391,9 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(
             data["comparison"]["counts"]["api_calls_unattributed"],
             {"baseline": None, "current": None, "delta": None},
+        )
+        self.assertEqual(
+            data["comparison"]["budget"]["changed"], False
         )
 
     def test_fail_on_regression_with_baseline_exits_one(self):

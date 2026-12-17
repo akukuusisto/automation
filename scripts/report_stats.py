@@ -325,6 +325,11 @@ def compare_summaries(baseline, current):
             "baseline": baseline.get("dry_run"),
             "current": current.get("dry_run"),
         },
+        "budget": {
+            "baseline": baseline.get("budget"),
+            "current": current.get("budget"),
+            "changed": baseline.get("budget") != current.get("budget"),
+        },
         "repository_count_changed": baseline.get("repositories")
         != current.get("repositories"),
         "counts": counts,
@@ -368,6 +373,18 @@ def _print_comparison(comparison):
             f"{_format_flag(dry_run.get('baseline'))} -> "
             f"{_format_flag(dry_run.get('current'))}"
         )
+    budget = comparison.get("budget") or {}
+    if budget.get("changed"):
+        old = budget.get("baseline") or {}
+        new = budget.get("current") or {}
+        print(
+            "  budget: "
+            f"run {old.get('run_seconds', '-')}s/repo "
+            f"{old.get('repository_seconds', '-')}s -> run "
+            f"{new.get('run_seconds', '-')}s/repo "
+            f"{new.get('repository_seconds', '-')}s"
+        )
+        print("  note: budget changed; duration and count deltas may not be comparable")
     if comparison.get("repository_count_changed"):
         print("  note: repository count changed; labels may shift between reports")
     print(
