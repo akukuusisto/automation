@@ -232,6 +232,23 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("repository count changed", output.getvalue())
 
+    def test_compare_reports_a_discovery_change(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0])
+        second["discovery_complete"] = False
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first_path, second_path, "--compare"])
+        self.assertEqual(code, 0)
+        self.assertIn("discovery-complete: true -> false", output.getvalue())
+
     def test_compare_requires_two_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
@@ -310,6 +327,10 @@ class ReportStatsTests(unittest.TestCase):
             "2026-01-01T00:00:00+00:00",
         )
         self.assertTrue(data["comparison"]["repository_count_changed"])
+        self.assertEqual(
+            data["comparison"]["discovery_complete"],
+            {"baseline": True, "current": True},
+        )
 
     def test_fail_on_regression_with_baseline_exits_one(self):
         baseline = self.payload([1.0])
