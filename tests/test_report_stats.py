@@ -212,6 +212,16 @@ class ReportStatsTests(unittest.TestCase):
                 )
         self.assertEqual(code, 0)
 
+    def test_compare_requires_two_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([1.0]), fh)
+            with redirect_stderr(StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    report_stats.main([path, "--compare"])
+        self.assertEqual(raised.exception.code, 2)
+
     def test_fail_on_regression_requires_compare(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
