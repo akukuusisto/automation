@@ -232,8 +232,8 @@ jobs:
           if [ ! -f keepalive-report.json ]; then
             exit 0
           fi
-          if ! python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(1 if data.get("dry_run") is True else 0)' keepalive-report.json; then
-            echo "Dry run or unreadable report: keeping the previous baseline."
+          if ! python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(0 if (data.get("schema_version") == 1 and isinstance(data.get("results"), list) and data.get("generated_at") and data.get("dry_run") is not True) else 1)' keepalive-report.json; then
+            echo "Dry run, unsupported schema, or unreadable report: keeping the previous baseline."
             exit 0
           fi
           cp keepalive-report.json baseline-keepalive-report.json
