@@ -16,7 +16,7 @@ is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
 | `.github/workflows/openhands-keepalive.yml` | Validates every PR/push and runs the real keepalive on schedule or `workflow_dispatch` |
 | `.github/workflows/keepalive-deadman.yml` | Fails when the latest default-branch non-dry-run dispatch is unsuccessful or older than ~45 minutes |
 | `scripts/check-deadman.sh` | The dead-man check the workflow runs; covered by `tests/test_deadman_check.py` |
-| `scripts/report_stats.py` | Summarizes downloaded reports: p50/p95/max, API calls, outcome distribution, attention and slowest rows, flags, budgets, full-row audit, first-to-last and baseline comparison, and a regression gate |
+| `scripts/report_stats.py` | Summarizes downloaded reports: p50/p95/max, API calls, outcome distribution, attention and slowest rows, flags, budgets, full-row audit, first-to-last and baseline comparison, including discovery and count changes, and a regression gate |
 | `scripts/validate_report.py` | Decides whether a report is safe to promote to the next comparison baseline |
 | `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
 | `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |

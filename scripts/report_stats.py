@@ -316,6 +316,10 @@ def compare_summaries(baseline, current):
             "baseline": baseline.get("generated_at"),
             "current": current.get("generated_at"),
         },
+        "discovery_complete": {
+            "baseline": baseline.get("discovery_complete"),
+            "current": current.get("discovery_complete"),
+        },
         "repository_count_changed": baseline.get("repositories")
         != current.get("repositories"),
         "counts": counts,
@@ -345,6 +349,13 @@ def _print_comparison(comparison):
     baseline_window = (comparison.get("generated_at") or {}).get("baseline") or {}
     if baseline_window.get("last"):
         print(f"  baseline generated: {baseline_window['last']}")
+    discovery = comparison.get("discovery_complete") or {}
+    if discovery.get("baseline") != discovery.get("current"):
+        print(
+            "  discovery-complete: "
+            f"{_format_flag(discovery.get('baseline'))} -> "
+            f"{_format_flag(discovery.get('current'))}"
+        )
     if comparison.get("repository_count_changed"):
         print("  note: repository count changed; labels may shift between reports")
     print(
