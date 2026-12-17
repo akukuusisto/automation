@@ -18,9 +18,11 @@ reproduction, and the impact you observed.
 
 In scope:
 
-- `scripts/openhands-keepalive.py` and `scripts/check-deadman.sh`
+- `scripts/openhands-keepalive.py`, `scripts/check-deadman.sh`,
+  `scripts/report_stats.py`, and `scripts/validate_report.py`
 - `.github/workflows/`
-- credential handling, base-URL validation, and log/report redaction
+- credential handling, base-URL validation, report parsing, and log/report
+  redaction
 
 Out of scope:
 
