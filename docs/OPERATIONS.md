@@ -24,7 +24,8 @@ attention rows behind those counts, discovery and dry-run flags, the generated-a
 rows, the five most API-heavy rows, and the configured budgets. When the
 baseline report cache restores, the summary also compares the current report
 with the previous non-dry-run report; a missing, unreadable, or dry-run
-baseline falls back to the current report alone.
+baseline falls back to the current report alone. A dry-run report adds a
+one-line note that the baseline comparison was skipped.
 
 Download the `keepalive-report-<run_id>` artifact and read it locally:
 

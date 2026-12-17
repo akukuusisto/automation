@@ -74,6 +74,7 @@ class WorkflowContractTests(unittest.TestCase):
         start = self.text.index(marker)
         block = self.text[start:start + 2400]
         self.assertIn("baseline-keepalive-report.json", block)
+        self.assertIn("Dry run; baseline comparison skipped", block)
         self.assertIn("--baseline", block)
         self.assertNotIn("--compare", block)
 
