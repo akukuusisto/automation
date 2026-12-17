@@ -154,6 +154,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(comparison["counts"]["needs_human"]["delta"], 1)
         self.assertEqual(comparison["outcomes"]["created"]["delta"], 2)
         self.assertEqual(comparison["outcomes"]["nudged"]["delta"], -1)
+        self.assertEqual(comparison["regressions"], ["at_risk", "needs_human"])
 
     def test_compare_prints_a_delta(self):
         first = self.payload([1.0])
@@ -174,6 +175,52 @@ class ReportStatsTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("comparison (first -> last):", text)
         self.assertIn("at-risk: 0 -> 1 (+1)", text)
+        self.assertIn("regressions: at-risk", text)
+
+    def test_fail_on_regression_exits_one(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        second["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [first_path, second_path, "--compare", "--fail-on-regression"]
+                )
+        self.assertEqual(code, 1)
+
+    def test_fail_on_regression_passes_without_a_rise(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [first_path, second_path, "--compare", "--fail-on-regression"]
+                )
+        self.assertEqual(code, 0)
+
+    def test_fail_on_regression_requires_compare(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "report.json")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(self.payload([1.0]), fh)
+            with redirect_stderr(StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    report_stats.main([path, "--fail-on-regression"])
+        self.assertEqual(raised.exception.code, 2)
 
     def test_compare_is_available_in_json(self):
         first = self.payload([1.0])
