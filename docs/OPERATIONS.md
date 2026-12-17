@@ -53,8 +53,10 @@ pools them in the main summary. `--baseline PATH` compares the current
 report(s) with a saved baseline while keeping the current summary unchanged,
 which is what the workflow uses; the comparison also prints the baseline's
 generated timestamp. The workflow only promotes a real report with schema 1,
-a results list, and a generated timestamp to the next baseline; a dry run or a
-malformed report leaves the previous baseline untouched. Repository labels are
+a results list, and a valid generated timestamp to the next baseline; a dry
+run or a malformed report leaves the previous baseline untouched.
+`scripts/validate_report.py` makes that decision and prints the reason it
+rejected a report. Repository labels are
 assigned in sorted order per run, so a change in the managed set can shift
 them; the comparison prints a note when the repository count changes, and the
 aggregate deltas remain the reliable cross-run signal. `--fail-on-regression` with either mode exits
