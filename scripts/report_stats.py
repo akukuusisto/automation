@@ -302,6 +302,11 @@ def compare_summaries(baseline, current):
             "current": new,
             "delta": new - old,
         }
+    regressions = [
+        key
+        for key in ("at_risk", "budget_exhausted", "needs_human")
+        if counts[key]["delta"] and counts[key]["delta"] > 0
+    ]
     return {
         "status": {
             "baseline": baseline.get("status"),
@@ -309,6 +314,7 @@ def compare_summaries(baseline, current):
         },
         "counts": counts,
         "outcomes": outcomes,
+        "regressions": regressions,
     }
 
 
@@ -356,6 +362,15 @@ def _print_comparison(comparison):
         if item["delta"]
     ]
     print(f"  outcomes: {', '.join(changes) if changes else 'no change'}")
+    labels = {
+        "at_risk": "at-risk",
+        "budget_exhausted": "budget-exhausted",
+        "needs_human": "needs-human",
+    }
+    print(
+        "  regressions: "
+        f"{', '.join(labels[name] for name in comparison['regressions']) if comparison['regressions'] else 'none'}"
+    )
 
 
 def summarize_many(
@@ -500,7 +515,14 @@ def main(argv=None):
         action="store_true",
         help="compare the first report with the last report",
     )
+    parser.add_argument(
+        "--fail-on-regression",
+        action="store_true",
+        help="exit 1 when attention counts rise (requires --compare)",
+    )
     args = parser.parse_args(argv)
+    if args.fail_on_regression and not args.compare:
+        parser.error("--fail-on-regression requires --compare")
 
     try:
         payloads = []
@@ -525,6 +547,8 @@ def main(argv=None):
         return 2
 
     exit_code = 1 if args.fail_on_attention and summary["attention_total"] else 0
+    if args.fail_on_regression and summary["comparison"]["regressions"]:
+        exit_code = 1
     if args.json:
         print(json.dumps(summary, sort_keys=True))
         return exit_code
