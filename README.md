@@ -158,7 +158,8 @@ become `mixed` when the inputs disagree. `--compare` adds first-to-last deltas,
 and `--fail-on-regression` turns a rise in at-risk, budget-exhausted, or
 needs-human counts into exit 1. The same summary is appended to the workflow step summary
 after each real run; the step summary table also shows per-repository duration
-and API calls.
+and API calls, and compares the current report with the previous non-dry-run
+report when the baseline cache restores.
 
 ## Operations
 
