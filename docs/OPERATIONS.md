@@ -54,7 +54,10 @@ report(s) with a saved baseline while keeping the current summary unchanged,
 which is what the workflow uses; the comparison also prints the baseline's
 generated timestamp. The workflow only promotes a real report with schema 1,
 a results list, and a generated timestamp to the next baseline; a dry run or a
-malformed report leaves the previous baseline untouched. `--fail-on-regression` with either mode exits
+malformed report leaves the previous baseline untouched. Repository labels are
+assigned in sorted order per run, so a change in the managed set can shift
+them; the comparison prints a note when the repository count changes, and the
+aggregate deltas remain the reliable cross-run signal. `--fail-on-regression` with either mode exits
 1 when at-risk, budget-exhausted, or needs-human rises. The run total includes discovery and post-loop work, so per-repository
 counts can sum to less than the total. A report whose explicit
 `schema_version` is not 1 exits 2; a report that omits the field is still
