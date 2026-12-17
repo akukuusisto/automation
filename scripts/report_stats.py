@@ -266,6 +266,98 @@ def summarize(
     )
 
 
+def compare_summaries(baseline, current):
+    counts = {}
+    for key in (
+        "repositories",
+        "timed",
+        "api_calls",
+        "at_risk",
+        "budget_exhausted",
+        "needs_human",
+    ):
+        old = baseline.get(key)
+        new = current.get(key)
+        counts[key] = {
+            "baseline": old,
+            "current": new,
+            "delta": None if old is None or new is None else new - old,
+        }
+    for key in ("p50_seconds", "p95_seconds", "max_seconds"):
+        old = baseline.get(key)
+        new = current.get(key)
+        counts[key] = {
+            "baseline": old,
+            "current": new,
+            "delta": None if old is None or new is None else new - old,
+        }
+    old_outcomes = baseline.get("outcomes") or {}
+    new_outcomes = current.get("outcomes") or {}
+    outcomes = {}
+    for name in sorted(set(old_outcomes) | set(new_outcomes)):
+        old = old_outcomes.get(name, 0)
+        new = new_outcomes.get(name, 0)
+        outcomes[name] = {
+            "baseline": old,
+            "current": new,
+            "delta": new - old,
+        }
+    return {
+        "status": {
+            "baseline": baseline.get("status"),
+            "current": current.get("status"),
+        },
+        "counts": counts,
+        "outcomes": outcomes,
+    }
+
+
+def _format_count_delta(item):
+    old = "-" if item["baseline"] is None else item["baseline"]
+    new = "-" if item["current"] is None else item["current"]
+    if item["delta"] is None:
+        return f"{old} -> {new}"
+    return f"{old} -> {new} ({item['delta']:+d})"
+
+
+def _format_seconds_delta(item):
+    old = "-" if item["baseline"] is None else f"{item['baseline']:.1f}s"
+    new = "-" if item["current"] is None else f"{item['current']:.1f}s"
+    if item["delta"] is None:
+        return f"{old} -> {new}"
+    return f"{old} -> {new} ({item['delta']:+.1f}s)"
+
+
+def _print_comparison(comparison):
+    print("comparison (first -> last):")
+    print(
+        "  status: "
+        f"{comparison['status']['baseline']} -> "
+        f"{comparison['status']['current']}"
+    )
+    for key, label in (
+        ("repositories", "repositories"),
+        ("timed", "timed"),
+        ("api_calls", "api-calls"),
+        ("at_risk", "at-risk"),
+        ("budget_exhausted", "budget-exhausted"),
+        ("needs_human", "needs-human"),
+    ):
+        print(f"  {label}: {_format_count_delta(comparison['counts'][key])}")
+    for key, label in (
+        ("p50_seconds", "p50"),
+        ("p95_seconds", "p95"),
+        ("max_seconds", "max"),
+    ):
+        print(f"  {label}: {_format_seconds_delta(comparison['counts'][key])}")
+    changes = [
+        f"{name} {item['delta']:+d}"
+        for name, item in comparison["outcomes"].items()
+        if item["delta"]
+    ]
+    print(f"  outcomes: {', '.join(changes) if changes else 'no change'}")
+
+
 def summarize_many(
     payloads, slowest_limit=5, api_limit=5, attention_limit=20, include_rows=False
 ):
@@ -403,6 +495,11 @@ def main(argv=None):
         action="store_true",
         help="include every repository row in the output",
     )
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="compare the first report with the last report",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -410,6 +507,8 @@ def main(argv=None):
         for path in args.reports:
             with open(path, encoding="utf-8") as fh:
                 payloads.append(json.load(fh))
+        if args.compare and len(payloads) < 2:
+            parser.error("--compare requires at least two reports")
         summary = summarize_many(
             payloads,
             slowest_limit=args.top,
@@ -417,6 +516,10 @@ def main(argv=None):
             attention_limit=args.attention_limit,
             include_rows=args.rows,
         )
+        if args.compare:
+            summary["comparison"] = compare_summaries(
+                summarize(payloads[0]), summarize(payloads[-1])
+            )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
@@ -490,6 +593,8 @@ def main(argv=None):
             f"run={_format_budget(budget.get('run_seconds', 0))} "
             f"repository={_format_budget(budget.get('repository_seconds', 0))}"
         )
+    if "comparison" in summary:
+        _print_comparison(summary["comparison"])
     if summary.get("rows"):
         print("rows:")
         for row in summary["rows"]:
