@@ -19,6 +19,7 @@ is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
 | `scripts/report_stats.py` | Summarizes downloaded reports: p50/p95/max, API calls, outcome distribution, attention and slowest rows, flags, budgets, full-row audit, first-to-last and baseline comparison, including discovery, dry-run, unattributed-API, budget, and count changes, and a regression gate |
 | `scripts/validate_report.py` | Decides whether a report is safe to promote to the next comparison baseline |
 | `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
+| `docs/ROADMAP.md` | Current state and the open decisions that need an owner |
 | `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |
 
 The workflow deliberately separates validation from operation:
