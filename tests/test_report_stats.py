@@ -222,7 +222,7 @@ class ReportStatsTests(unittest.TestCase):
                     report_stats.main([path, "--compare"])
         self.assertEqual(raised.exception.code, 2)
 
-    def test_fail_on_regression_requires_compare(self):
+    def test_fail_on_regression_requires_a_comparison(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
             with open(path, "w", encoding="utf-8") as fh:
@@ -230,6 +230,96 @@ class ReportStatsTests(unittest.TestCase):
             with redirect_stderr(StringIO()):
                 with self.assertRaises(SystemExit) as raised:
                     report_stats.main([path, "--fail-on-regression"])
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_baseline_keeps_the_current_summary(self):
+        baseline = self.payload([1.0])
+        current = self.payload([1.0, 2.0])
+        current["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = os.path.join(tmp, "baseline.json")
+            current_path = os.path.join(tmp, "current.json")
+            with open(baseline_path, "w", encoding="utf-8") as fh:
+                json.dump(baseline, fh)
+            with open(current_path, "w", encoding="utf-8") as fh:
+                json.dump(current, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [current_path, "--baseline", baseline_path]
+                )
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("reports: 1", text)
+        self.assertIn("repositories: 2", text)
+        self.assertIn("comparison (baseline -> current):", text)
+        self.assertIn("at-risk: 0 -> 1 (+1)", text)
+
+    def test_baseline_is_available_in_json(self):
+        baseline = self.payload([1.0])
+        current = self.payload([1.0, 2.0])
+        current["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = os.path.join(tmp, "baseline.json")
+            current_path = os.path.join(tmp, "current.json")
+            with open(baseline_path, "w", encoding="utf-8") as fh:
+                json.dump(baseline, fh)
+            with open(current_path, "w", encoding="utf-8") as fh:
+                json.dump(current, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [current_path, "--baseline", baseline_path, "--json"]
+                )
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["reports"], 1)
+        self.assertEqual(data["comparison"]["counts"]["repositories"]["delta"], 1)
+
+    def test_fail_on_regression_with_baseline_exits_one(self):
+        baseline = self.payload([1.0])
+        current = self.payload([1.0, 2.0])
+        current["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = os.path.join(tmp, "baseline.json")
+            current_path = os.path.join(tmp, "current.json")
+            with open(baseline_path, "w", encoding="utf-8") as fh:
+                json.dump(baseline, fh)
+            with open(current_path, "w", encoding="utf-8") as fh:
+                json.dump(current, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [
+                        current_path,
+                        "--baseline",
+                        baseline_path,
+                        "--fail-on-regression",
+                    ]
+                )
+        self.assertEqual(code, 1)
+
+    def test_baseline_and_compare_are_mutually_exclusive(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            with redirect_stderr(StringIO()):
+                with self.assertRaises(SystemExit) as raised:
+                    report_stats.main(
+                        [
+                            first_path,
+                            second_path,
+                            "--compare",
+                            "--baseline",
+                            first_path,
+                        ]
+                    )
         self.assertEqual(raised.exception.code, 2)
 
     def test_compare_is_available_in_json(self):

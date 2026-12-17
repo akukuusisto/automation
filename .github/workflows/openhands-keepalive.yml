@@ -212,7 +212,7 @@ jobs:
               CURRENT_DRY_RUN=true
             fi
             if [ -f baseline-keepalive-report.json ] && [ "$CURRENT_DRY_RUN" = "false" ]; then
-              if ! python3 scripts/report_stats.py baseline-keepalive-report.json keepalive-report.json --compare $ROWS_FLAG >> "$GITHUB_STEP_SUMMARY"; then
+              if ! python3 scripts/report_stats.py keepalive-report.json --baseline baseline-keepalive-report.json $ROWS_FLAG >> "$GITHUB_STEP_SUMMARY"; then
                 echo "::warning::Report comparison failed; writing the current report only."
                 echo "_Report comparison failed; writing the current report only._" >> "$GITHUB_STEP_SUMMARY"
                 python3 scripts/report_stats.py keepalive-report.json $ROWS_FLAG >> "$GITHUB_STEP_SUMMARY"
