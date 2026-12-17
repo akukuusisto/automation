@@ -7,7 +7,7 @@ Snapshot: `main` at the time of writing has no open issues, 420 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#240 added report budgets,
+dependency in the keepalive job, and #179-#241 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -35,7 +35,8 @@ API counts. #231 keeps the attention section ahead of the full row appendix. #23
 regressions, and #237 refreshes the README and pins the two-report requirement, and #238
 caches the last non-dry-run report and compares each run against it, and #239
 keeps the step summary on the current report with `--baseline`, and #240
-clarifies the help and surfaces baseline cache restore failures. #234 counts a missing outcome as unknown.
+clarifies the help and surfaces baseline cache restore failures, and #241
+shows the baseline timestamp in the comparison. #234 counts a missing outcome as unknown.
 
 ## Findings
 
