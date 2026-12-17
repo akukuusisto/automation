@@ -42,7 +42,7 @@ count changes because labels can shift, and #244 moves baseline promotion
 validation into a tested script. #245 shows discovery-completeness changes, #246
 shows dry-run changes, #248 compares unattributed API calls. Finding 10 covers
 the remaining limits of the cross-run comparison; finding 11 covers schema
-evolution.
+evolution; finding 12 covers external failure notification.
 
 ## Findings
 
@@ -59,6 +59,7 @@ evolution.
 | 9 | The dead-man switch measures dispatch freshness, not keepalive freshness. | `scripts/check-deadman.sh` filters `--event workflow_dispatch`; a `schedule` run does not satisfy it. If the external timer stops while the schedule still runs, the dead-man fails even though agents are alive; if the schedule stops while dispatch runs, it stays green. | Decide whether the dead-man means "external timer alive" (current) or "keepalive alive" (any event). Document the chosen semantics. | Ops decision: current semantics catches timer failure but can false-alarm; any-event semantics hides timer failure. |
 | 10 | Cross-run report identity and the baseline window are single-run. | `label_repository()` assigns `repo#N` in sorted order, so labels are stable only while the managed set is unchanged; #243 warns when the count changes, but a same-count replacement is invisible. The workflow compares against the single last non-dry-run report; `--fail-on-regression` is not wired to the job. | Keep the delta informational. If it becomes a gate, use a rolling baseline (median of 3-5 runs) and compare aggregates, not labels. Add a stable pseudonym only with a privacy review. | Product/ops decision: is per-repository trend analysis worth a stable identifier, and is a single-run baseline enough before gating? |
 | 11 | The report schema is pinned at 1 in the writer, both readers, and the workflow validator. | A breaking schema change stops baseline promotion and comparison until all four are updated; the old baseline remains and every later run logs the rejection. Additive fields are safe. | Keep schema 1 additive. For a breaking change, bump the writer, schema, `report_stats.py`, and `validate_report.py` in one PR, then decide whether to migrate or reset the baseline. | Product/ops decision: is a schema bump planned, and should the baseline be migrated or reset? |
+| 12 | A red keepalive or dead-man run has no external alert delivery. | Both workflows only fail in GitHub Actions. The dead-man comment tells the operator to configure cron-job.org alerts, but the repository has no notification step. | Add one webhook or chat alert on dead-man failure, or rely on GitHub notifications and name the owner. | Ops decision: which channel and secret, and who owns the alert? |
 
 ## Measured budget sample
 
@@ -135,6 +136,8 @@ dominant controllable load, and discovery is a stable single-digit remainder.
    a rolling window and avoid label joins across a changing set (finding 10).
 7. Decide the schema evolution policy before the first breaking change
    (finding 11); additive fields need no action.
+8. Choose an external failure notification and its owner (finding 12). The
+   workflows fail correctly, but a red run is easy to miss.
 
 ## Decision options
 
@@ -254,6 +257,25 @@ parts are updated.
 Recommendation: treat schema 1 as stable and additive. If a break is needed,
 ship the writer, schema, both readers, and tests in one PR; accept one
 comparison gap or add a migration, and state which in the PR.
+
+### Failure notification (finding 12)
+
+The keepalive job fails on an unresolved risk or an attention switch, and the
+dead-man job fails when the latest dispatch is stale or unsuccessful. Neither
+workflow sends a message outside GitHub. A red run is visible in the Actions
+tab and through GitHub notifications, but it has no owner and no delivery
+guarantee. The dead-man comment already asks the operator to configure
+cron-job.org alerts; that covers the timer, not the repository workflows.
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Rely on GitHub notifications | No new secret or code. | Depends on watchers and notification settings; easy to miss. | Only with a named owner who checks the Actions tab. |
+| Chat webhook on dead-man failure | One message when the safety net fires. | New secret and a small workflow step; delivery failures need a fallback. | Recommended first step. |
+| Alert on every red keepalive | Immediate signal for any failed run. | Noisier; needs deduplication and a channel. | Add after the dead-man alert works. |
+
+Recommendation: add one chat webhook to the dead-man workflow first, because
+it is the last line of defense. Name the owner and the fallback (GitHub
+notifications) in the runbook.
 
 ## Security posture
 
