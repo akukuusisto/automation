@@ -284,6 +284,29 @@ class ReportStatsTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("budget: run 780s/repo 180s -> run 600s/repo 120s", text)
         self.assertIn("budget changed", text)
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [first_path, second_path, "--compare", "--json"]
+                )
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertTrue(data["comparison"]["budget"]["changed"])
+        self.assertEqual(
+            data["comparison"]["budget"]["baseline"],
+            {"run_seconds": 780, "repository_seconds": 180},
+        )
+        self.assertEqual(
+            data["comparison"]["budget"]["current"],
+            {"run_seconds": 600, "repository_seconds": 120},
+        )
 
     def test_compare_reports_unattributed_api_calls(self):
         first = self.payload([1.0])
