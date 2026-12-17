@@ -3,11 +3,11 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 408 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 411 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#235 added report budgets,
+dependency in the keepalive job, and #179-#236 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -31,7 +31,8 @@ budget before it can raise an AttributeError. #226 adds a full-row audit view
 to `report_stats`, #227 documents the exit codes, and #228 shows row flags and wires the
 full-row view into the workflow. #229 fixes the step scope so the switch
 actually applies. #230 requires finite numeric durations and budgets and integer
-API counts. #231 keeps the attention section ahead of the full row appendix. #232 renders a null budget value as a dash. #233 adds an outcome distribution, #234 counts a missing outcome as unknown, and #235 adds first-to-last report comparison. #234 counts a missing outcome as unknown.
+API counts. #231 keeps the attention section ahead of the full row appendix. #232 renders a null budget value as a dash. #233 adds an outcome distribution, #234 counts a missing outcome as unknown, and #235 adds first-to-last report comparison, and #236 gates on attention
+regressions. #234 counts a missing outcome as unknown.
 
 ## Findings
 
