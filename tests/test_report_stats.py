@@ -222,6 +222,15 @@ class ReportStatsTests(unittest.TestCase):
                     report_stats.main([path, "--compare"])
         self.assertEqual(raised.exception.code, 2)
 
+    def test_fail_on_regression_help_mentions_baseline(self):
+        output = StringIO()
+        with redirect_stdout(output):
+            with self.assertRaises(SystemExit) as raised:
+                report_stats.main(["--help"])
+        self.assertEqual(raised.exception.code, 0)
+        help_text = " ".join(output.getvalue().split())
+        self.assertIn("requires --compare or --baseline", help_text)
+
     def test_fail_on_regression_requires_a_comparison(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")

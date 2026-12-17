@@ -77,6 +77,12 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("--baseline", block)
         self.assertNotIn("--compare", block)
 
+    def test_baseline_restore_failure_is_visible(self):
+        self.assertIn(
+            "steps.restore_baseline_report.outcome == 'failure'", self.text
+        )
+        self.assertIn("Baseline report cache restore failed", self.text)
+
     def test_baseline_report_is_cached_separately(self):
         self.assertIn("path: baseline-keepalive-report.json", self.text)
         self.assertIn("key: keepalive-report-${{ github.run_id }}", self.text)

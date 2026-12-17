@@ -518,12 +518,12 @@ def main(argv=None):
     parser.add_argument(
         "--baseline",
         metavar="PATH",
-        help="compare the current report(s) with this baseline report",
+        help="compare the current report(s) with this baseline without pooling it",
     )
     parser.add_argument(
         "--fail-on-regression",
         action="store_true",
-        help="exit 1 when attention counts rise (requires --compare)",
+        help="exit 1 when attention counts rise (requires --compare or --baseline)",
     )
     args = parser.parse_args(argv)
     if args.fail_on_regression and not (args.compare or args.baseline):
