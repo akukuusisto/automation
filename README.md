@@ -16,7 +16,7 @@ is in [`docs/BEHAVIOR.md`](docs/BEHAVIOR.md); this README is the entry point.
 | `.github/workflows/openhands-keepalive.yml` | Validates every PR/push and runs the real keepalive on schedule or `workflow_dispatch` |
 | `.github/workflows/keepalive-deadman.yml` | Fails when the latest default-branch non-dry-run dispatch is unsuccessful or older than ~45 minutes |
 | `scripts/check-deadman.sh` | The dead-man check the workflow runs; covered by `tests/test_deadman_check.py` |
-| `scripts/report_stats.py` | Summarizes a downloaded `keepalive-report.json`: p50/p95, API calls, slowest rows, flags, budgets |
+| `scripts/report_stats.py` | Summarizes downloaded reports: p50/p95/max, API calls, outcome distribution, attention and slowest rows, flags, budgets, full-row audit, first-to-last comparison, and a regression gate |
 | `docs/BEHAVIOR.md` | Selection, nudge, resume, recovery, redaction, and observability rules |
 | `tests/` | Unit tests plus an end-to-end test against a local fake OpenHands API |
 
@@ -143,16 +143,20 @@ Download the `keepalive-report-<run_id>` artifact and summarize it locally:
 python3 scripts/report_stats.py keepalive-report.json
 python3 scripts/report_stats.py run-1.json run-2.json --json
 python3 scripts/report_stats.py keepalive-report.json --top 10
+python3 scripts/report_stats.py run-1.json run-2.json --compare
+python3 scripts/report_stats.py run-1.json run-2.json --compare --fail-on-regression
 ```
 
 The report has a machine-readable schema at
 [`docs/keepalive-report.schema.json`](docs/keepalive-report.schema.json).
 The output includes fleet p50/p95/max, API calls, unattributed API calls, the
-five slowest rows (`--top N`), the five most API-heavy rows (`--top-api N`),
-discovery and dry-run flags, budget exhaustion, needs-human counts, and the
-configured budgets. Several report
-paths are pooled; status, flags, and budgets become `mixed` when the inputs
-disagree. The same summary is appended to the workflow step summary
+outcome distribution, the five slowest rows (`--top N`), the five most
+API-heavy rows (`--top-api N`), discovery and dry-run flags, budget exhaustion,
+needs-human counts, and the configured budgets. `--rows` adds the full
+repository list. Several report paths are pooled; status, flags, and budgets
+become `mixed` when the inputs disagree. `--compare` adds first-to-last deltas,
+and `--fail-on-regression` turns a rise in at-risk, budget-exhausted, or
+needs-human counts into exit 1. The same summary is appended to the workflow step summary
 after each real run; the step summary table also shows per-repository duration
 and API calls.
 
