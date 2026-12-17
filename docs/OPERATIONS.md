@@ -38,6 +38,7 @@ python3 scripts/report_stats.py run-1.json run-2.json
 python3 scripts/report_stats.py run-1.json run-2.json --compare
 python3 scripts/report_stats.py keepalive-report.json --baseline previous.json
 python3 scripts/report_stats.py run-1.json run-2.json --compare --fail-on-regression
+python3 scripts/validate_report.py keepalive-report.json
 ```
 
 `--top N` changes the slowest-row count. `--top-api N` changes the
@@ -87,10 +88,12 @@ using the risk code to classify the failure.
 Run the same commands locally:
 
 ```bash
-python3 -m py_compile scripts/openhands-keepalive.py
+python3 -m py_compile scripts/openhands-keepalive.py scripts/report_stats.py scripts/validate_report.py
 bash -n scripts/check-deadman.sh
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
+`validate_report.py` exits 0 when the report can become the next baseline and
+prints the rejection reason otherwise.
 
 Fix the code or test first. Do not merge with a red `validate` job.
 
