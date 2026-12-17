@@ -312,6 +312,10 @@ def compare_summaries(baseline, current):
             "baseline": baseline.get("status"),
             "current": current.get("status"),
         },
+        "generated_at": {
+            "baseline": baseline.get("generated_at"),
+            "current": current.get("generated_at"),
+        },
         "counts": counts,
         "outcomes": outcomes,
         "regressions": regressions,
@@ -336,6 +340,9 @@ def _format_seconds_delta(item):
 
 def _print_comparison(comparison):
     print(f"comparison ({comparison.get('label', 'first -> last')}):")
+    baseline_window = (comparison.get("generated_at") or {}).get("baseline") or {}
+    if baseline_window.get("last"):
+        print(f"  baseline generated: {baseline_window['last']}")
     print(
         "  status: "
         f"{comparison['status']['baseline']} -> "

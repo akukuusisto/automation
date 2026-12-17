@@ -174,6 +174,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         text = output.getvalue()
         self.assertIn("comparison (first -> last):", text)
+        self.assertIn("baseline generated: 2026-01-01T00:00:00+00:00", text)
         self.assertIn("at-risk: 0 -> 1 (+1)", text)
         self.assertIn("regressions: at-risk", text)
 
@@ -262,6 +263,7 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("reports: 1", text)
         self.assertIn("repositories: 2", text)
         self.assertIn("comparison (baseline -> current):", text)
+        self.assertIn("baseline generated: 2026-01-01T00:00:00+00:00", text)
         self.assertIn("at-risk: 0 -> 1 (+1)", text)
 
     def test_baseline_is_available_in_json(self):
@@ -284,6 +286,10 @@ class ReportStatsTests(unittest.TestCase):
         data = json.loads(output.getvalue())
         self.assertEqual(data["reports"], 1)
         self.assertEqual(data["comparison"]["counts"]["repositories"]["delta"], 1)
+        self.assertEqual(
+            data["comparison"]["generated_at"]["baseline"]["last"],
+            "2026-01-01T00:00:00+00:00",
+        )
 
     def test_fail_on_regression_with_baseline_exits_one(self):
         baseline = self.payload([1.0])
