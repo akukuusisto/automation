@@ -47,7 +47,7 @@ a run. `--attention-limit N` changes the attention-row count, and
 every repository row, sorted by duration, to the text or JSON output; the
 default keeps the summary compact. Set the repository variable
 `OPENHANDS_REPORT_ROWS=true` to pass `--rows` to the step summary. `--compare`
-compares the first and last report and adds status, discovery, count,
+compares the first and last report and adds status, discovery, dry-run, count,
 percentile, and outcome deltas to the text and JSON output; it needs at least two reports and
 pools them in the main summary. `--baseline PATH` compares the current
 report(s) with a saved baseline while keeping the current summary unchanged,
