@@ -58,16 +58,29 @@ class WorkflowContractTests(unittest.TestCase):
     def test_report_summary_step_cannot_fail_the_run(self):
         marker = "      - name: Summarize keepalive report\n"
         start = self.text.index(marker)
-        block = self.text[start:start + 700]
+        block = self.text[start:start + 2400]
         self.assertIn("continue-on-error: true", block)
         self.assertIn("report_stats.py", block)
 
     def test_report_summary_step_reads_the_row_variable(self):
         marker = "      - name: Summarize keepalive report\n"
         start = self.text.index(marker)
-        block = self.text[start:start + 700]
+        block = self.text[start:start + 2400]
         self.assertIn("vars.OPENHANDS_REPORT_ROWS", block)
         self.assertIn("--rows", block)
+
+    def test_report_summary_compares_with_the_baseline(self):
+        marker = "      - name: Summarize keepalive report\n"
+        start = self.text.index(marker)
+        block = self.text[start:start + 2400]
+        self.assertIn("baseline-keepalive-report.json", block)
+        self.assertIn("--compare", block)
+
+    def test_baseline_report_is_cached_separately(self):
+        self.assertIn("path: baseline-keepalive-report.json", self.text)
+        self.assertIn("key: keepalive-report-${{ github.run_id }}", self.text)
+        self.assertIn("restore-keys: |\n            keepalive-report-", self.text)
+        self.assertIn("data.get(\"dry_run\")", self.text)
 
 
 if __name__ == "__main__":
