@@ -1,7 +1,9 @@
 # Reliability and scaling review
 
 Status: **human review only**. This document is a research and recommendation
-report. It changes no runtime code and must not be merged automatically.
+report. It changes no runtime code and must not be merged automatically. A
+short decision table now lives in `docs/ROADMAP.md`; this document keeps the
+evidence and the detailed recommendations.
 
 Snapshot: `main` at the time of writing has no open issues, 437 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
