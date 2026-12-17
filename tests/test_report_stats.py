@@ -266,6 +266,24 @@ class ReportStatsTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("dry-run: false -> true", output.getvalue())
 
+    def test_compare_reports_unattributed_api_calls(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0])
+        first["api_calls_unattributed"] = 1
+        second["api_calls_unattributed"] = 3
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first_path, second_path, "--compare"])
+        self.assertEqual(code, 0)
+        self.assertIn("api-calls-unattributed: 1 -> 3 (+2)", output.getvalue())
+
     def test_compare_requires_two_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "report.json")
@@ -350,6 +368,10 @@ class ReportStatsTests(unittest.TestCase):
         )
         self.assertEqual(
             data["comparison"]["dry_run"], {"baseline": False, "current": False}
+        )
+        self.assertEqual(
+            data["comparison"]["counts"]["api_calls_unattributed"],
+            {"baseline": None, "current": None, "delta": None},
         )
 
     def test_fail_on_regression_with_baseline_exits_one(self):
