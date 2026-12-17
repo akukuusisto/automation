@@ -135,6 +135,66 @@ class ReportStatsTests(unittest.TestCase):
         self.assertIn("outcomes:", text)
         self.assertIn("  created: 1", text)
 
+    def test_compare_summaries_reports_deltas(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        second["summary"]["status"] = "at-risk"
+        second["results"][0]["at_risk"] = True
+        second["results"][1]["needs_human"] = True
+        second["results"][0]["outcome"] = "created"
+        second["results"][1]["outcome"] = "created"
+        comparison = report_stats.compare_summaries(
+            report_stats.summarize(first), report_stats.summarize(second)
+        )
+        self.assertEqual(
+            comparison["status"], {"baseline": "ok", "current": "at-risk"}
+        )
+        self.assertEqual(comparison["counts"]["repositories"]["delta"], 1)
+        self.assertEqual(comparison["counts"]["at_risk"]["delta"], 1)
+        self.assertEqual(comparison["counts"]["needs_human"]["delta"], 1)
+        self.assertEqual(comparison["outcomes"]["created"]["delta"], 2)
+        self.assertEqual(comparison["outcomes"]["nudged"]["delta"], -1)
+
+    def test_compare_prints_a_delta(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        second["summary"]["status"] = "at-risk"
+        second["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first_path, second_path, "--compare"])
+        self.assertEqual(code, 0)
+        text = output.getvalue()
+        self.assertIn("comparison (first -> last):", text)
+        self.assertIn("at-risk: 0 -> 1 (+1)", text)
+
+    def test_compare_is_available_in_json(self):
+        first = self.payload([1.0])
+        second = self.payload([1.0, 2.0])
+        second["results"][0]["at_risk"] = True
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main(
+                    [first_path, second_path, "--compare", "--json"]
+                )
+        self.assertEqual(code, 0)
+        data = json.loads(output.getvalue())
+        self.assertEqual(data["comparison"]["counts"]["at_risk"]["delta"], 1)
+
     def test_api_calls_are_summed(self):
         first = self.payload([1.0])
         second = self.payload([2.0])

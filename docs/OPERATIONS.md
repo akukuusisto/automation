@@ -32,6 +32,7 @@ python3 scripts/report_stats.py keepalive-report.json --top-api 10
 python3 scripts/report_stats.py keepalive-report.json --fail-on-attention
 python3 scripts/report_stats.py keepalive-report.json --rows
 python3 scripts/report_stats.py run-1.json run-2.json
+python3 scripts/report_stats.py run-1.json run-2.json --compare
 ```
 
 `--top N` changes the slowest-row count. `--top-api N` changes the
@@ -40,7 +41,9 @@ a run. `--attention-limit N` changes the attention-row count, and
 `--fail-on-attention` exits 1 when any attention row exists. `--rows` adds
 every repository row, sorted by duration, to the text or JSON output; the
 default keeps the summary compact. Set the repository variable
-`OPENHANDS_REPORT_ROWS=true` to pass `--rows` to the step summary. The run total includes discovery and post-loop work, so per-repository
+`OPENHANDS_REPORT_ROWS=true` to pass `--rows` to the step summary. `--compare`
+compares the first and last report and adds status, count, percentile, and
+outcome deltas to the text and JSON output; it needs at least two reports. The run total includes discovery and post-loop work, so per-repository
 counts can sum to less than the total. A report whose explicit
 `schema_version` is not 1 exits 2; a report that omits the field is still
 accepted. Pool several artifacts to compare runs; status and flags become
