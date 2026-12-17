@@ -3,11 +3,11 @@
 Status: **human review only**. This document is a research and recommendation
 report. It changes no runtime code and must not be merged automatically.
 
-Snapshot: `main` at the time of writing has no open issues, 436 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 437 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#250 added report budgets,
+dependency in the keepalive job, and #179-#251 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -40,8 +40,9 @@ shows the baseline timestamp in the comparison, and #242 validates the report
 before promoting it to the next baseline, and #243 warns when the repository
 count changes because labels can shift, and #244 moves baseline promotion
 validation into a tested script. #245 shows discovery-completeness changes, #246
-shows dry-run changes, #248 compares unattributed API calls, and #250 explains
-a skipped baseline in the step summary. Finding 10 covers
+shows dry-run changes, #248 compares unattributed API calls, #250 explains
+a skipped baseline in the step summary, and #251 warns when budgets change
+between reports. Finding 10 covers
 the remaining limits of the cross-run comparison; finding 11 covers schema
 evolution; finding 12 covers external failure notification.
 
