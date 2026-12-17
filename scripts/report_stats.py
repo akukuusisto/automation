@@ -316,6 +316,8 @@ def compare_summaries(baseline, current):
             "baseline": baseline.get("generated_at"),
             "current": current.get("generated_at"),
         },
+        "repository_count_changed": baseline.get("repositories")
+        != current.get("repositories"),
         "counts": counts,
         "outcomes": outcomes,
         "regressions": regressions,
@@ -343,6 +345,8 @@ def _print_comparison(comparison):
     baseline_window = (comparison.get("generated_at") or {}).get("baseline") or {}
     if baseline_window.get("last"):
         print(f"  baseline generated: {baseline_window['last']}")
+    if comparison.get("repository_count_changed"):
+        print("  note: repository count changed; labels may shift between reports")
     print(
         "  status: "
         f"{comparison['status']['baseline']} -> "

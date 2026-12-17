@@ -175,6 +175,9 @@ class ReportStatsTests(unittest.TestCase):
         text = output.getvalue()
         self.assertIn("comparison (first -> last):", text)
         self.assertIn("baseline generated: 2026-01-01T00:00:00+00:00", text)
+        self.assertIn(
+            "note: repository count changed; labels may shift between reports", text
+        )
         self.assertIn("at-risk: 0 -> 1 (+1)", text)
         self.assertIn("regressions: at-risk", text)
 
@@ -212,6 +215,22 @@ class ReportStatsTests(unittest.TestCase):
                     [first_path, second_path, "--compare", "--fail-on-regression"]
                 )
         self.assertEqual(code, 0)
+
+    def test_compare_omits_the_note_when_counts_match(self):
+        first = self.payload([1.0])
+        second = self.payload([2.0])
+        with tempfile.TemporaryDirectory() as tmp:
+            first_path = os.path.join(tmp, "first.json")
+            second_path = os.path.join(tmp, "second.json")
+            with open(first_path, "w", encoding="utf-8") as fh:
+                json.dump(first, fh)
+            with open(second_path, "w", encoding="utf-8") as fh:
+                json.dump(second, fh)
+            output = StringIO()
+            with redirect_stdout(output):
+                code = report_stats.main([first_path, second_path, "--compare"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("repository count changed", output.getvalue())
 
     def test_compare_requires_two_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -290,6 +309,7 @@ class ReportStatsTests(unittest.TestCase):
             data["comparison"]["generated_at"]["baseline"]["last"],
             "2026-01-01T00:00:00+00:00",
         )
+        self.assertTrue(data["comparison"]["repository_count_changed"])
 
     def test_fail_on_regression_with_baseline_exits_one(self):
         baseline = self.payload([1.0])

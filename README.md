@@ -157,7 +157,8 @@ needs-human counts, and the configured budgets. `--rows` adds the full
 repository list. Several report paths are pooled; status, flags, and budgets
 become `mixed` when the inputs disagree. `--compare` adds first-to-last deltas
 and pools the inputs; `--baseline PATH` adds the same deltas against a saved
-baseline while keeping the current summary, including the baseline timestamp. `--fail-on-regression` turns a rise
+baseline while keeping the current summary, including the baseline timestamp
+and a note when the repository count changes. `--fail-on-regression` turns a rise
 in at-risk, budget-exhausted, or needs-human counts into exit 1. The same summary is appended to the workflow step summary
 after each real run; the step summary table also shows per-repository duration
 and API calls, and compares the current report with the previous non-dry-run
