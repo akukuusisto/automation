@@ -335,7 +335,7 @@ def _format_seconds_delta(item):
 
 
 def _print_comparison(comparison):
-    print("comparison (first -> last):")
+    print(f"comparison ({comparison.get('label', 'first -> last')}):")
     print(
         "  status: "
         f"{comparison['status']['baseline']} -> "
@@ -516,19 +516,30 @@ def main(argv=None):
         help="compare the first report with the last report",
     )
     parser.add_argument(
+        "--baseline",
+        metavar="PATH",
+        help="compare the current report(s) with this baseline report",
+    )
+    parser.add_argument(
         "--fail-on-regression",
         action="store_true",
         help="exit 1 when attention counts rise (requires --compare)",
     )
     args = parser.parse_args(argv)
-    if args.fail_on_regression and not args.compare:
-        parser.error("--fail-on-regression requires --compare")
+    if args.fail_on_regression and not (args.compare or args.baseline):
+        parser.error("--fail-on-regression requires --compare or --baseline")
+    if args.compare and args.baseline:
+        parser.error("--compare and --baseline are mutually exclusive")
 
     try:
         payloads = []
         for path in args.reports:
             with open(path, encoding="utf-8") as fh:
                 payloads.append(json.load(fh))
+        baseline_payload = None
+        if args.baseline:
+            with open(args.baseline, encoding="utf-8") as fh:
+                baseline_payload = json.load(fh)
         if args.compare and len(payloads) < 2:
             parser.error("--compare requires at least two reports")
         summary = summarize_many(
@@ -541,6 +552,14 @@ def main(argv=None):
         if args.compare:
             summary["comparison"] = compare_summaries(
                 summarize(payloads[0]), summarize(payloads[-1])
+            )
+        elif args.baseline:
+            summary["comparison"] = compare_summaries(
+                summarize(baseline_payload), summary
+            )
+        if "comparison" in summary:
+            summary["comparison"]["label"] = (
+                "first -> last" if args.compare else "baseline -> current"
             )
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"report_stats: {type(exc).__name__}: {exc}", file=sys.stderr)

@@ -74,7 +74,8 @@ class WorkflowContractTests(unittest.TestCase):
         start = self.text.index(marker)
         block = self.text[start:start + 2400]
         self.assertIn("baseline-keepalive-report.json", block)
-        self.assertIn("--compare", block)
+        self.assertIn("--baseline", block)
+        self.assertNotIn("--compare", block)
 
     def test_baseline_report_is_cached_separately(self):
         self.assertIn("path: baseline-keepalive-report.json", self.text)
