@@ -89,6 +89,7 @@ class WorkflowContractTests(unittest.TestCase):
         block = self.text[start:start + 800]
         self.assertIn("scripts/validate_report.py", block)
         self.assertIn("Keeping the previous baseline", block)
+        self.assertIn("Baseline not updated", block)
 
     def test_baseline_report_is_cached_separately(self):
         self.assertIn("path: baseline-keepalive-report.json", self.text)
