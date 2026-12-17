@@ -39,7 +39,8 @@ clarifies the help and surfaces baseline cache restore failures, and #241
 shows the baseline timestamp in the comparison, and #242 validates the report
 before promoting it to the next baseline, and #243 warns when the repository
 count changes because labels can shift, and #244 moves baseline promotion
-validation into a tested script.
+validation into a tested script. Finding 10 covers the remaining limits of the
+cross-run comparison.
 
 ## Findings
 
@@ -54,6 +55,7 @@ validation into a tested script.
 | 7 | The `Retry-After` ceiling is 30 s, so a longer rate-limit window can exhaust the retry attempts. | `parse_retry_after()` and `_get_retry_delay()` both cap at 30 s; `get_conversation()` tries three times. A `Retry-After: 120` response is retried at 30 s and 60 s, then fails. | Decide whether to honor up to 60-120 s, bounded by the remaining run budget, or keep the short cap and accept a failed pass. | Ops decision: a longer wait can recover a rate-limited pass but holds the job slot; a short wait fails fast. |
 | 8 | The 15-minute `schedule` and the external timer can both start a keepalive run. | The workflow has a 15-minute `schedule` and an external `workflow_dispatch`; concurrency queues rather than cancels. The run history contains a schedule run at 11:22 between dispatches at 11:15 and 11:30. | Decide whether the schedule is a fallback or a primary trigger. Keep it as a low-frequency fallback (for example every 6 hours) or disable it and let the external timer own the cadence. | Ops decision: duplicates add API load and queue latency; removing the fallback leaves a single trigger. |
 | 9 | The dead-man switch measures dispatch freshness, not keepalive freshness. | `scripts/check-deadman.sh` filters `--event workflow_dispatch`; a `schedule` run does not satisfy it. If the external timer stops while the schedule still runs, the dead-man fails even though agents are alive; if the schedule stops while dispatch runs, it stays green. | Decide whether the dead-man means "external timer alive" (current) or "keepalive alive" (any event). Document the chosen semantics. | Ops decision: current semantics catches timer failure but can false-alarm; any-event semantics hides timer failure. |
+| 10 | Cross-run report identity and the baseline window are single-run. | `label_repository()` assigns `repo#N` in sorted order, so labels are stable only while the managed set is unchanged; #243 warns when the count changes, but a same-count replacement is invisible. The workflow compares against the single last non-dry-run report; `--fail-on-regression` is not wired to the job. | Keep the delta informational. If it becomes a gate, use a rolling baseline (median of 3-5 runs) and compare aggregates, not labels. Add a stable pseudonym only with a privacy review. | Product/ops decision: is per-repository trend analysis worth a stable identifier, and is a single-run baseline enough before gating? |
 
 ## Measured budget sample
 
@@ -126,6 +128,8 @@ dominant controllable load, and discovery is a stable single-digit remainder.
    incident makes them urgent.
 5. Watch the new API-call counter and decide whether a longer resume poll is
    worth the extra latency. Do not raise concurrency without that data.
+6. Keep the baseline delta informational for now. If it becomes a gate, choose
+   a rolling window and avoid label joins across a changing set (finding 10).
 
 ## Decision options
 
@@ -203,6 +207,29 @@ check while the schedule keeps the agents alive.
 Recommendation: keep the dispatch-specific check and state its meaning in the
 workflow comment. If false alarms appear, add a second any-event check rather
 than weakening this one.
+
+### Cross-run identity and baseline window (finding 10)
+
+The report is redacted, so a repository is `repo#1`, `repo#2`, and so on. The
+labels are assigned in sorted order per run: stable while the managed set is
+unchanged, but a new or removed repository can shift every later label. #243
+prints a note when the repository count changes; a same-count replacement is
+still invisible.
+
+The workflow compares the current run with the single previous non-dry-run
+report. That is enough for an informational delta, but one unusual run moves
+every number in the next comparison. `--fail-on-regression` exists, but the
+workflow does not use it.
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Keep the single-run baseline and aggregate deltas | Simple; no new state. | A noisy run shifts the next delta; labels cannot be joined across a changing set. | Keep while the delta is informational. |
+| Rolling baseline (median of 3-5 runs) | Smooths noise; needs a small report history. | More cache or artifact state; median logic and tests. | Use before wiring a regression gate. |
+| Stable repository pseudonym | Enables per-repository trends. | Needs a persistent salt or mapping and a privacy review; a fixed hash is guessable. | Only if per-repository trends are a real requirement. |
+
+Recommendation: keep the current single-run comparison and do not gate on it.
+If a gate is needed, implement a rolling baseline first and compare aggregate
+counts; add a stable pseudonym only after a privacy review.
 
 ## Security posture
 
