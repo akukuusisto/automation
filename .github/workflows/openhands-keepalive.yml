@@ -139,6 +139,9 @@ jobs:
           key: keepalive-report-${{ github.run_id }}
           restore-keys: |
             keepalive-report-
+      - name: Warn when baseline report restore failed
+        if: always() && steps.restore_baseline_report.outcome == 'failure'
+        run: echo "::warning::Baseline report cache restore failed; this run has no comparison."
       - name: Run keepalive check (once)
         shell: bash
         env:
@@ -208,7 +211,7 @@ jobs:
             # step summaryyn jokaisen repositorion rivin.
             ROWS_FLAG="${{ vars.OPENHANDS_REPORT_ROWS == 'true' && '--rows' || '' }}"
             CURRENT_DRY_RUN=false
-            if python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(0 if data.get("dry_run") else 1)' keepalive-report.json; then
+            if python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(0 if data.get("dry_run") is True else 1)' keepalive-report.json; then
               CURRENT_DRY_RUN=true
             fi
             if [ -f baseline-keepalive-report.json ] && [ "$CURRENT_DRY_RUN" = "false" ]; then
@@ -229,7 +232,7 @@ jobs:
           if [ ! -f keepalive-report.json ]; then
             exit 0
           fi
-          if ! python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(1 if data.get("dry_run") else 0)' keepalive-report.json; then
+          if ! python3 -c 'import json, sys; data = json.load(open(sys.argv[1], encoding="utf-8")); raise SystemExit(1 if data.get("dry_run") is True else 0)' keepalive-report.json; then
             echo "Dry run or unreadable report: keeping the previous baseline."
             exit 0
           fi
