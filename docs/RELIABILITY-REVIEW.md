@@ -39,9 +39,10 @@ clarifies the help and surfaces baseline cache restore failures, and #241
 shows the baseline timestamp in the comparison, and #242 validates the report
 before promoting it to the next baseline, and #243 warns when the repository
 count changes because labels can shift, and #244 moves baseline promotion
-validation into a tested script. #245 shows discovery-completeness changes, #246 shows dry-run changes, #248
-compares unattributed API calls, and Finding 10 covers
-the remaining limits of the cross-run comparison.
+validation into a tested script. #245 shows discovery-completeness changes, #246
+shows dry-run changes, #248 compares unattributed API calls. Finding 10 covers
+the remaining limits of the cross-run comparison; finding 11 covers schema
+evolution.
 
 ## Findings
 
@@ -57,6 +58,7 @@ the remaining limits of the cross-run comparison.
 | 8 | The 15-minute `schedule` and the external timer can both start a keepalive run. | The workflow has a 15-minute `schedule` and an external `workflow_dispatch`; concurrency queues rather than cancels. The run history contains a schedule run at 11:22 between dispatches at 11:15 and 11:30. | Decide whether the schedule is a fallback or a primary trigger. Keep it as a low-frequency fallback (for example every 6 hours) or disable it and let the external timer own the cadence. | Ops decision: duplicates add API load and queue latency; removing the fallback leaves a single trigger. |
 | 9 | The dead-man switch measures dispatch freshness, not keepalive freshness. | `scripts/check-deadman.sh` filters `--event workflow_dispatch`; a `schedule` run does not satisfy it. If the external timer stops while the schedule still runs, the dead-man fails even though agents are alive; if the schedule stops while dispatch runs, it stays green. | Decide whether the dead-man means "external timer alive" (current) or "keepalive alive" (any event). Document the chosen semantics. | Ops decision: current semantics catches timer failure but can false-alarm; any-event semantics hides timer failure. |
 | 10 | Cross-run report identity and the baseline window are single-run. | `label_repository()` assigns `repo#N` in sorted order, so labels are stable only while the managed set is unchanged; #243 warns when the count changes, but a same-count replacement is invisible. The workflow compares against the single last non-dry-run report; `--fail-on-regression` is not wired to the job. | Keep the delta informational. If it becomes a gate, use a rolling baseline (median of 3-5 runs) and compare aggregates, not labels. Add a stable pseudonym only with a privacy review. | Product/ops decision: is per-repository trend analysis worth a stable identifier, and is a single-run baseline enough before gating? |
+| 11 | The report schema is pinned at 1 in the writer, both readers, and the workflow validator. | A breaking schema change stops baseline promotion and comparison until all four are updated; the old baseline remains and every later run logs the rejection. Additive fields are safe. | Keep schema 1 additive. For a breaking change, bump the writer, schema, `report_stats.py`, and `validate_report.py` in one PR, then decide whether to migrate or reset the baseline. | Product/ops decision: is a schema bump planned, and should the baseline be migrated or reset? |
 
 ## Measured budget sample
 
@@ -131,6 +133,8 @@ dominant controllable load, and discovery is a stable single-digit remainder.
    worth the extra latency. Do not raise concurrency without that data.
 6. Keep the baseline delta informational for now. If it becomes a gate, choose
    a rolling window and avoid label joins across a changing set (finding 10).
+7. Decide the schema evolution policy before the first breaking change
+   (finding 11); additive fields need no action.
 
 ## Decision options
 
@@ -231,6 +235,25 @@ workflow does not use it.
 Recommendation: keep the current single-run comparison and do not gate on it.
 If a gate is needed, implement a rolling baseline first and compare aggregate
 counts; add a stable pseudonym only after a privacy review.
+
+### Report schema evolution (finding 11)
+
+The writer, `report_stats.py`, `validate_report.py`, and
+`docs/keepalive-report.schema.json` all pin schema 1. The validator refuses
+anything else, so a breaking change cannot silently replace the baseline. The
+cost is that promotion stops: the old baseline remains, the summary falls back
+to the current report, and every later run logs the rejection until all four
+parts are updated.
+
+| Option | Behavior | Cost | Recommendation |
+|---|---|---|---|
+| Keep schema 1 additive | New optional fields and report keys work without a bump. | Readers must tolerate missing fields. | Keep for now. |
+| Bump to schema 2 | Clearly separates incompatible reports. | Writer, schema, both readers, and tests change together; comparisons pause until deployed. | Use only for a breaking change. |
+| Migrate the baseline | Converts the old baseline to the new schema. | Migration code and tests. | Only if a break is unavoidable and history matters. |
+
+Recommendation: treat schema 1 as stable and additive. If a break is needed,
+ship the writer, schema, both readers, and tests in one PR; accept one
+comparison gap or add a migration, and state which in the PR.
 
 ## Security posture
 
