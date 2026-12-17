@@ -320,6 +320,10 @@ def compare_summaries(baseline, current):
             "baseline": baseline.get("discovery_complete"),
             "current": current.get("discovery_complete"),
         },
+        "dry_run": {
+            "baseline": baseline.get("dry_run"),
+            "current": current.get("dry_run"),
+        },
         "repository_count_changed": baseline.get("repositories")
         != current.get("repositories"),
         "counts": counts,
@@ -355,6 +359,13 @@ def _print_comparison(comparison):
             "  discovery-complete: "
             f"{_format_flag(discovery.get('baseline'))} -> "
             f"{_format_flag(discovery.get('current'))}"
+        )
+    dry_run = comparison.get("dry_run") or {}
+    if dry_run.get("baseline") != dry_run.get("current"):
+        print(
+            "  dry-run: "
+            f"{_format_flag(dry_run.get('baseline'))} -> "
+            f"{_format_flag(dry_run.get('current'))}"
         )
     if comparison.get("repository_count_changed"):
         print("  note: repository count changed; labels may shift between reports")
