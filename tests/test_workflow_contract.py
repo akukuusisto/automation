@@ -55,6 +55,14 @@ class WorkflowContractTests(unittest.TestCase):
             self.text,
         )
 
+    def test_dispatch_can_override_the_repository_budget(self):
+        self.assertIn("      repository-budget:\n", self.text)
+        self.assertIn(
+            "OPENHANDS_REPOSITORY_BUDGET_SECONDS: ${{ inputs.repository-budget "
+            "|| secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS }}",
+            self.text,
+        )
+
     def test_report_summary_step_cannot_fail_the_run(self):
         marker = "      - name: Summarize keepalive report\n"
         start = self.text.index(marker)

@@ -10,7 +10,10 @@ The workflow runs on a schedule, on `workflow_dispatch`, and on pushes to
 `main`. Pull-request and push runs only execute validation and tests; they
 never call the OpenHands API.
 
-A manual dry run is the first check after any workflow or secret change:
+A manual dry run is the first check after any workflow or secret change. To
+try a per-repository cap without changing the secret, dispatch with
+`repository-budget: 90` (empty uses the secret, `0` disables it):
+
 
 ```bash
 gh workflow run openhands-keepalive.yml -f dry-run=true -f discover=true
