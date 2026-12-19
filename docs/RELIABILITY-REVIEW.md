@@ -5,11 +5,11 @@ report. It changes no runtime code and must not be merged automatically. A
 short decision table now lives in `docs/ROADMAP.md`; this document keeps the
 evidence and the detailed recommendations.
 
-Snapshot: `main` at the time of writing has no open issues, 437 passing tests,
+Snapshot: `main` at the time of writing has no open issues, 438 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#255 added report budgets,
+dependency in the keepalive job, and #179-#256 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
