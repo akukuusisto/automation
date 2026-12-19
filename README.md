@@ -101,7 +101,9 @@ It keeps new repositories out until they are added explicitly.
 - `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally caps one repository's work
   in `--once` runs. A slow repository then stops early instead of consuming the
   whole run budget; the next repository still gets a turn. Zero disables it;
-  a non-zero value is rejected outside `--once`.
+  a non-zero value is rejected outside `--once`. A manual `workflow_dispatch`
+  may pass `repository-budget` to try a value without changing the secret; an
+  empty input falls back to the secret.
 - Every loop pass reviews **all open PRs in the repository**, not only the
   current agent's. A PR is merged only when its implementation and tests are
   sound, required checks are green, and there are no conflicts or unresolved

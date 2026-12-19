@@ -55,6 +55,11 @@ on:
         required: false
         default: true
         type: boolean
+      repository-budget:
+        description: "Per-repository budget in seconds for this run (empty uses the secret; 0 disables)"
+        required: false
+        default: ""
+        type: string
 
 run-name: "OpenHands keepalive (dry-run=${{ inputs.dry-run || false }}, discover=${{ github.event_name == 'schedule' || inputs.discover || false }})"
 
@@ -150,7 +155,7 @@ jobs:
           OPENHANDS_SKIP_IDS: ${{ secrets.OPENHANDS_SKIP_IDS }}
           OPENHANDS_SKIP_REPOSITORIES: ${{ secrets.OPENHANDS_SKIP_REPOSITORIES }}
           OPENHANDS_ONLY_REPOSITORIES: ${{ secrets.OPENHANDS_ONLY_REPOSITORIES }}
-          OPENHANDS_REPOSITORY_BUDGET_SECONDS: ${{ secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS }}
+          OPENHANDS_REPOSITORY_BUDGET_SECONDS: ${{ inputs.repository-budget || secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS }}
           OPENHANDS_SKIP_TITLE_PREFIXES: ${{ secrets.OPENHANDS_SKIP_TITLE_PREFIXES || vars.OPENHANDS_SKIP_TITLE_PREFIXES }}
           OPENHANDS_NUDGE: ${{ secrets.OPENHANDS_NUDGE }}
           OPENHANDS_NUDGE_MODE: "loop"
