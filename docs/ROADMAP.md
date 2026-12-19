@@ -3,8 +3,8 @@
 ## Current state
 
 The keepalive workflow and its report tooling are implemented and covered by
-437 tests. There are no open issues. The only open PR is #156, a reliability
-and scaling review kept for human review.
+the test suite. There are no open issues. The reliability and scaling review is
+#156, kept for human review.
 
 ## Open decisions
 
@@ -14,7 +14,7 @@ analysis is in PR #156; this table is the short version.
 | Decision | Current default | Recommendation | Effect |
 |---|---|---|---|
 | `needs-human` policy | `OPENHANDS_FAIL_ON_ATTENTION=false` | Keep false until an external alert exists | A red run is only useful when someone sees it |
-| Per-repository cap | `OPENHANDS_REPOSITORY_BUDGET_SECONDS=0` | `90` seconds | Eight repositories stay below the 780 s run budget |
+| Per-repository cap | `OPENHANDS_REPOSITORY_BUDGET_SECONDS=0` | `90` seconds | Eight repositories fit 780 s; more repositories hit the run budget and report `budget-exhausted` |
 | Retry state durability | `actions/cache` | Keep the cache; accept rare streak resets | Moving state to a branch or artifact adds write access and cleanup |
 | `Retry-After` ceiling | 30 s | Keep 30 s until a report shows an unclear 429 | A longer cap can exhaust the three GET attempts |
 | Trigger cadence | 15 min schedule plus external timer | External timer primary; schedule as fallback | The schedule is a safety net, not the primary cadence |
