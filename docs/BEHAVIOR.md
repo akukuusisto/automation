@@ -369,7 +369,8 @@ ready. Therefore:
   writes its summary instead of dying on `timeout-minutes`.
 - `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally bounds one repository inside
   that run. When it expires, the current repository stops and the next one gets
-  its own deadline. Zero disables it; the run budget still applies.
+  its own deadline. Zero disables it; the run budget still applies. The workflow
+  sets `90` by default; the script default is `0`.
 
 ## Observability
 
@@ -473,7 +474,7 @@ secret is visible without printing any name or ID.
 | `OPENHANDS_RESUME_WAIT_SECONDS` | `90` | how long to wait for a resumed sandbox to reach `RUNNING`; must be greater than zero |
 | `OPENHANDS_RESUME_POLL_INTERVAL` | `5` | poll interval while waiting for `RUNNING`; must be greater than zero |
 | `OPENHANDS_RUN_BUDGET_SECONDS` | `780` | wall-clock budget for one `--once` run (`0` disables; negative is rejected) |
-| `OPENHANDS_REPOSITORY_BUDGET_SECONDS` | `0` | optional per-repository budget for one `--once` run (`0` disables; negative is rejected; a non-zero value requires `--once` and cannot exceed the run budget) |
+| `OPENHANDS_REPOSITORY_BUDGET_SECONDS` | `0` | optional per-repository budget for one `--once` run; the workflow sets `90` (`0` disables; negative is rejected; a non-zero value requires `--once` and cannot exceed the run budget) |
 | `OPENHANDS_POLL_INTERVAL` | `120` | seconds between passes in continuous mode; must be greater than zero |
 | `OPENHANDS_FAIL_ON_ATTENTION` | `false` | fail the run when a conversation needs a human |
 | `OPENHANDS_FAIL_ON_RISK` | `false` | fail the run when the final repository outcome is unresolved |
