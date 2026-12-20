@@ -59,7 +59,7 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("      repository-budget:\n", self.text)
         self.assertIn(
             "OPENHANDS_REPOSITORY_BUDGET_SECONDS: ${{ inputs.repository-budget "
-            "|| secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS }}",
+            "|| secrets.OPENHANDS_REPOSITORY_BUDGET_SECONDS || '90' }}",
             self.text,
         )
 

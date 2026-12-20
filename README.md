@@ -100,10 +100,11 @@ It keeps new repositories out until they are added explicitly.
   the scope lists, so a dashboard can consume it without parsing the log.
 - `OPENHANDS_REPOSITORY_BUDGET_SECONDS` optionally caps one repository's work
   in `--once` runs. A slow repository then stops early instead of consuming the
-  whole run budget; the next repository still gets a turn. Zero disables it;
-  a non-zero value is rejected outside `--once`. A manual `workflow_dispatch`
-  may pass `repository-budget` to try a value without changing the secret; an
-  empty input falls back to the secret.
+  whole run budget; the next repository still gets a turn. The workflow sets
+  90 seconds by default; the script default is 0, and 0 disables the cap. A
+  non-zero value is rejected outside `--once`. A manual `workflow_dispatch` may
+  pass `repository-budget` to try a value without changing the secret; an empty
+  input falls back to the secret, then to 90.
 - Every loop pass reviews **all open PRs in the repository**, not only the
   current agent's. A PR is merged only when its implementation and tests are
   sound, required checks are green, and there are no conflicts or unresolved
@@ -133,8 +134,8 @@ Secrets belong in repository settings, never in this repository:
 - `OPENHANDS_SKIP_IDS`
 - `OPENHANDS_SKIP_REPOSITORIES`
 - `OPENHANDS_ONLY_REPOSITORIES`
-- `OPENHANDS_REPOSITORY_BUDGET_SECONDS` (optional per-repository budget for
-  `--once`; unset or `0` disables it)
+- `OPENHANDS_REPOSITORY_BUDGET_SECONDS` (per-repository budget for `--once`;
+  the workflow defaults to `90`, the script to `0`; `0` disables it)
 - `OPENHANDS_SKIP_TITLE_PREFIXES` (optional; prefer a secret, a repository
   variable is a fallback)
 - `OPENHANDS_NUDGE`
