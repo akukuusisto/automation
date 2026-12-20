@@ -9,7 +9,7 @@ Snapshot: `main` at the time of writing has no open issues, 438 passing tests,
 and a single keepalive script. Since the first snapshot, #168 added the
 per-repository deadline, #159 added `discovery_complete`, #175 pinned verbose
 suppression with a test, #176 pinned Python and installed the runtime
-dependency in the keepalive job, and #179-#256 added report budgets,
+dependency in the keepalive job, and #179-#257 added report budgets,
 per-repository durations, a pooled p50/p95 statistics tool with discovery,
 dry-run, a configurable slowest-row count, generated-at output, strict schema
 and row validation, mixed-budget reporting, run-level and per-repository
@@ -52,7 +52,7 @@ evolution; finding 12 covers external failure notification.
 
 | # | Finding | Evidence | Recommendation | Decision needed |
 |---|---|---|---|---|
-| 1 | The run budget can starve the tail of a large fleet. | `OPENHANDS_RUN_BUDGET_SECONDS=780`; a fallback resume can wait up to 90 s per repository. Eight slow repositories can consume the whole budget. `fair_repository_order()` rotates the first repository, which prevents a permanently fixed tail but does not guarantee every repository is checked each run. | **Addressed in #168**: `OPENHANDS_REPOSITORY_BUDGET_SECONDS` caps one repository and lets the run continue. #180 records `duration_seconds` per repository, and `scripts/report_stats.py` now prints p50/p95/max, discovery and dry-run flags, the five slowest rows (`--top N`), and the generated-at window from one or more reports; the workflow appends that output to the step summary. Collect a few runs before choosing the default. #208 rejects a per-repository cap larger than the run budget, so the configured cap cannot silently fail to bind. | Choose the default per-repository cap after seeing p95; concurrency remains a separate API-load decision. |
+| 1 | The run budget can starve the tail of a large fleet. | `OPENHANDS_RUN_BUDGET_SECONDS=780`; a fallback resume can wait up to 90 s per repository. Eight slow repositories can consume the whole budget. `fair_repository_order()` rotates the first repository, which prevents a permanently fixed tail but does not guarantee every repository is checked each run. | **Addressed in #168**: `OPENHANDS_REPOSITORY_BUDGET_SECONDS` caps one repository and lets the run continue. #180 records `duration_seconds` per repository, and `scripts/report_stats.py` now prints p50/p95/max, discovery and dry-run flags, the five slowest rows (`--top N`), and the generated-at window from one or more reports; the workflow appends that output to the step summary. Collect a few runs before choosing the default. #208 rejects a per-repository cap larger than the run budget, so the configured cap cannot silently fail to bind. | Adopted 90 s in #257; revisit if budget-exhausted rows rise. Concurrency remains a separate API-load decision. |
 | 2 | A `needs-human` state is visible but does not alert. | `OPENHANDS_FAIL_ON_ATTENTION` now reads a repository variable and defaults to `false`; `run_status()` reports `needs-human`, but the job stays green. | Decide whether a confirmation request should fail the run, open an issue, or notify an external channel. | Product/ops decision: a red run is noisy but actionable; a green run hides a blocked agent. |
 | 3 | Retry state depends on `actions/cache`. | The workflow restores `keepalive-state-` with `restore-keys` and saves with a run-specific key. Cache eviction or a failed restore resets retry streaks; the workflow warns but continues. | Keep the warning, or persist state in a dedicated branch/artifact if retry escalation must be exact across evictions. | Decide how much state durability is worth the extra moving part. |
 | 4 | Discovery completeness is reported, but the fleet report has no explicit `discovery_complete` field. | **Addressed in #159**: the report now carries `discovery_complete` alongside the `discovery-incomplete` row. | Keep the field and document it as part of the report contract. | No further decision needed unless a dashboard consumer requires a different shape. |
@@ -78,8 +78,8 @@ A 90 s per-repository cap would have covered 95% of the older observed rows and
 bounds eight repositories at 720 s, below the 780 s run budget. A later run
 reached 93.5 s, so 90 s would have clipped one row; 90-100 s is the practical
 range. Recommendation: choose a value in that range, then revisit if
-budget-exhausted rows rise. Keeping `0` is defensible while no run has exhausted
-the budget, but the samples show the tail is long enough to matter.
+budget-exhausted rows rise. The workflow now defaults to 90 s; `0` remains
+available as an override, but the samples show the tail is long enough to matter.
 
 ## API load profile
 
